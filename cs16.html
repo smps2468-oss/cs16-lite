@@ -111,9 +111,9 @@
   const buyMoneyEl = document.getElementById('buyMoney');
   const buyListEl = document.getElementById('buyList');
 
-  // Internal retro-crisp resolution scaled cleanly to viewport
-  const RENDER_W = 960;
-  const RENDER_H = 540;
+  // Internal crisp HD resolution scaled cleanly to viewport
+  const RENDER_W = 1280;
+  const RENDER_H = 720;
   canvas.width = RENDER_W;
   canvas.height = RENDER_H;
 
@@ -224,63 +224,100 @@
   }
 
   const textures = {
-    1: makeTexture(t => { // Sandstone Dust2 brick
-      t.fillStyle = '#c8aa78';
+    1: makeTexture(t => { // Detailed Sandstone Dust2 wall with arch trim
+      const g = t.createLinearGradient(0, 0, 0, 64);
+      g.addColorStop(0, '#d8bd8d');
+      g.addColorStop(0.75, '#c4a472');
+      g.addColorStop(1, '#9d7f52');
+      t.fillStyle = g;
       t.fillRect(0, 0, 64, 64);
-      for (let i = 0; i < 180; i++) {
-        t.fillStyle = Math.random() > 0.5 ? 'rgba(255,240,200,0.16)' : 'rgba(95,70,40,0.14)';
+      for (let i = 0; i < 240; i++) {
+        t.fillStyle = Math.random() > 0.5 ? 'rgba(255,244,214,0.18)' : 'rgba(85,62,34,0.16)';
         t.fillRect(Math.random() * 64, Math.random() * 64, 2, 2);
       }
-      t.strokeStyle = 'rgba(110,85,50,0.45)';
-      t.lineWidth = 2;
-      for (let y = 0; y < 64; y += 16) {
+      // Top cornice trim
+      t.fillStyle = '#e5cfa3';
+      t.fillRect(0, 0, 64, 5);
+      t.fillStyle = '#8e7048';
+      t.fillRect(0, 5, 64, 2);
+      // Brick courses
+      t.strokeStyle = 'rgba(102,76,42,0.42)';
+      t.lineWidth = 1.5;
+      for (let y = 16; y < 56; y += 14) {
         t.beginPath(); t.moveTo(0, y); t.lineTo(64, y); t.stroke();
-        const off = (y / 16) % 2 === 0 ? 0 : 16;
+        const off = (Math.floor(y / 14)) % 2 === 0 ? 0 : 16;
         for (let x = off; x < 64; x += 32) {
-          t.beginPath(); t.moveTo(x, y); t.lineTo(x, y + 16); t.stroke();
+          t.beginPath(); t.moveTo(x, y - 14); t.lineTo(x, y); t.stroke();
         }
       }
-      t.fillStyle = 'rgba(80,60,35,0.22)';
-      t.fillRect(0, 56, 64, 8);
+      // Bottom dust/ambient occlusion
+      const bg = t.createLinearGradient(0, 48, 0, 64);
+      bg.addColorStop(0, 'rgba(60,44,24,0)');
+      bg.addColorStop(1, 'rgba(52,36,18,0.45)');
+      t.fillStyle = bg;
+      t.fillRect(0, 48, 64, 16);
     }),
-    2: makeTexture(t => { // Wooden crate
-      t.fillStyle = '#8b5e34';
+    2: makeTexture(t => { // Detailed military wooden crate
+      t.fillStyle = '#8e6237';
       t.fillRect(0, 0, 64, 64);
-      t.strokeStyle = '#533519';
-      t.lineWidth = 4;
-      t.strokeRect(2, 2, 60, 60);
-      t.lineWidth = 3;
-      t.beginPath(); t.moveTo(4, 4); t.lineTo(60, 60); t.stroke();
-      t.beginPath(); t.moveTo(60, 4); t.lineTo(4, 60); t.stroke();
-      t.strokeStyle = 'rgba(40,24,10,0.4)';
-      t.lineWidth = 1;
-      for (let y = 8; y < 64; y += 8) {
-        t.beginPath(); t.moveTo(0, y); t.lineTo(64, y); t.stroke();
+      for (let y = 0; y < 64; y += 8) {
+        t.fillStyle = (y / 8) % 2 === 0 ? 'rgba(255,215,165,0.08)' : 'rgba(40,22,8,0.08)';
+        t.fillRect(0, y, 64, 8);
+        t.fillStyle = 'rgba(45,26,10,0.45)';
+        t.fillRect(0, y, 64, 1);
       }
+      // Outer frame & diagonal brace
+      t.strokeStyle = '#5a391b';
+      t.lineWidth = 5;
+      t.strokeRect(2.5, 2.5, 59, 59);
+      t.lineWidth = 4;
+      t.beginPath(); t.moveTo(5, 5); t.lineTo(59, 59); t.stroke();
+      t.beginPath(); t.moveTo(59, 5); t.lineTo(5, 59); t.stroke();
+      // Corner iron brackets
+      t.fillStyle = '#333638';
+      t.fillRect(0, 0, 7, 7); t.fillRect(57, 0, 7, 7);
+      t.fillRect(0, 57, 7, 7); t.fillRect(57, 57, 7, 7);
+      // Stencil dot mark
+      t.fillStyle = 'rgba(240,220,170,0.35)';
+      t.fillRect(26, 26, 12, 12);
     }),
-    3: makeTexture(t => { // Green Dust2 double door
-      t.fillStyle = '#3d5a45';
+    3: makeTexture(t => { // Detailed Dust2 green double door
+      const g = t.createLinearGradient(0, 0, 64, 0);
+      g.addColorStop(0, '#36523e');
+      g.addColorStop(0.5, '#46694f');
+      g.addColorStop(1, '#314b39');
+      t.fillStyle = g;
       t.fillRect(0, 0, 64, 64);
-      t.strokeStyle = '#243829';
+      t.strokeStyle = '#1f3325';
       t.lineWidth = 4;
       t.strokeRect(2, 2, 60, 60);
       t.beginPath(); t.moveTo(32, 0); t.lineTo(32, 64); t.stroke();
-      t.fillStyle = '#6f8772';
-      t.fillRect(24, 30, 4, 8);
-      t.fillRect(36, 30, 4, 8);
-      t.fillStyle = 'rgba(0,0,0,0.2)';
-      t.fillRect(0, 50, 64, 14);
+      // Recessed panels
+      t.strokeStyle = 'rgba(20,34,24,0.65)';
+      t.lineWidth = 2;
+      t.strokeRect(8, 8, 18, 22); t.strokeRect(38, 8, 18, 22);
+      t.strokeRect(8, 36, 18, 18); t.strokeRect(38, 36, 18, 18);
+      // Brass handles
+      t.fillStyle = '#d4af37';
+      t.fillRect(25, 29, 3, 9);
+      t.fillRect(36, 29, 3, 9);
+      // Metal bottom kickplate
+      t.fillStyle = 'rgba(25,30,28,0.45)';
+      t.fillRect(0, 54, 64, 10);
     }),
-    4: makeTexture(t => { // Dark stone pillar
-      t.fillStyle = '#8b7b63';
+    4: makeTexture(t => { // Carved sandstone pillar
+      t.fillStyle = '#928168';
       t.fillRect(0, 0, 64, 64);
-      t.fillStyle = '#6d5e49';
+      t.fillStyle = '#6f604b';
       t.fillRect(0, 0, 10, 64);
       t.fillRect(54, 0, 10, 64);
-      t.fillStyle = 'rgba(255,245,220,0.12)';
-      t.fillRect(10, 0, 44, 12);
-      t.fillStyle = 'rgba(0,0,0,0.18)';
+      t.fillStyle = '#b4a286';
+      t.fillRect(10, 0, 44, 10);
       t.fillRect(10, 52, 44, 12);
+      t.fillStyle = 'rgba(60,48,32,0.35)';
+      for (let x = 18; x < 50; x += 10) {
+        t.fillRect(x, 12, 3, 38);
+      }
     })
   };
 
@@ -369,7 +406,8 @@
 
   function spawnEnemies() {
     enemies = [];
-    const count = Math.min(5, 3 + Math.floor((roundNum - 1) / 2));
+    // Always at least 4 enemies (scales up to 6 in later rounds)
+    const count = Math.min(6, 4 + Math.floor((roundNum - 1) / 2));
     for (let i = 0; i < count; i++) {
       const sp = T_SPAWNS[i % T_SPAWNS.length];
       enemies.push({
@@ -383,6 +421,7 @@
         targetY: 5 + Math.random() * 5,
         fireCd: 0.6 + Math.random() * 0.8,
         hitFlash: 0,
+        muzzleFlash: 0,
         strafeDir: Math.random() > 0.5 ? 1 : -1,
         strafeTimer: 1 + Math.random() * 2,
         seenTimer: 0,
@@ -668,6 +707,7 @@
           continue;
         }
         if (e.hitFlash > 0) e.hitFlash -= dt;
+        if (e.muzzleFlash > 0) e.muzzleFlash -= dt;
         const dx = player.x - e.x, dy = player.y - e.y;
         const dist = Math.hypot(dx, dy);
         const canSee = player.hp > 0 && dist < 11.5 && hasLineOfSight(e.x, e.y, player.x, player.y);
@@ -686,6 +726,7 @@
           e.fireCd -= dt;
           if (e.fireCd <= 0) {
             e.fireCd = 0.72 + Math.random() * 0.55;
+            e.muzzleFlash = 0.09;
             sfx.enemyShot();
             const hitChance = Math.max(0.18, 0.52 - dist * 0.03);
             if (Math.random() < hitChance) {
@@ -730,17 +771,37 @@
   function render() {
     const horizon = RENDER_H / 2 + player.jumpZ;
 
-    // Sky (bright Dust2 desert blue)
+    // Sky (bright Dust2 desert blue with warm sun & distant skyline)
     const skyGrad = ctx.createLinearGradient(0, 0, 0, horizon);
-    skyGrad.addColorStop(0, '#4f82b8');
-    skyGrad.addColorStop(1, '#c8d6dc');
+    skyGrad.addColorStop(0, '#3a6ea5');
+    skyGrad.addColorStop(0.55, '#8bb5d6');
+    skyGrad.addColorStop(1, '#e8d7b9');
     ctx.fillStyle = skyGrad;
     ctx.fillRect(0, 0, RENDER_W, horizon);
 
-    // Ground (warm sandy Dust2 floor)
+    // Subtle parallax sun & soft desert clouds
+    const skyOff = ((-player.angle * 320) % RENDER_W + RENDER_W) % RENDER_W;
+    const sunX = (skyOff + 260) % RENDER_W;
+    const sunGlow = ctx.createRadialGradient(sunX, horizon * 0.34, 8, sunX, horizon * 0.34, 150);
+    sunGlow.addColorStop(0, 'rgba(255, 250, 220, 0.95)');
+    sunGlow.addColorStop(0.25, 'rgba(255, 235, 175, 0.45)');
+    sunGlow.addColorStop(1, 'rgba(255, 220, 150, 0)');
+    ctx.fillStyle = sunGlow;
+    ctx.fillRect(0, 0, RENDER_W, horizon);
+
+    ctx.fillStyle = 'rgba(255, 250, 240, 0.28)';
+    for (let i = 0; i < 4; i++) {
+      const cx = (skyOff + i * 340) % (RENDER_W + 220) - 110;
+      ctx.beginPath();
+      ctx.ellipse(cx, horizon * (0.25 + (i % 2) * 0.14), 95, 20, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Ground (warm sandy Dust2 floor with horizon blend)
     const flrGrad = ctx.createLinearGradient(0, horizon, 0, RENDER_H);
-    flrGrad.addColorStop(0, '#a68c64');
-    flrGrad.addColorStop(1, '#cbb185');
+    flrGrad.addColorStop(0, '#9c835c');
+    flrGrad.addColorStop(0.3, '#b89c70');
+    flrGrad.addColorStop(1, '#d1b789');
     ctx.fillStyle = flrGrad;
     ctx.fillRect(0, horizon, RENDER_W, RENDER_H - horizon);
 
@@ -828,26 +889,55 @@
         continue;
       }
 
-      // Draw Terrorist (T) sprite - Desert camo & classic red headband/shemagh
-      const hitRed = e.hitFlash > 0;
-      // Legs
-      ctx.fillStyle = hitRed ? '#ff4444' : '#4a4638';
-      ctx.fillRect(screenX - spriteW * 0.28, top + spriteH * 0.58, spriteW * 0.22, spriteH * 0.36);
-      ctx.fillRect(screenX + spriteW * 0.06, top + spriteH * 0.58, spriteW * 0.22, spriteH * 0.36);
-      // Torso (olive/brown vest)
-      ctx.fillStyle = hitRed ? '#ff6666' : '#6e5236';
-      ctx.fillRect(screenX - spriteW * 0.32, top + spriteH * 0.25, spriteW * 0.64, spriteH * 0.36);
-      // Rifle across chest
-      ctx.fillStyle = '#1e1e1e';
-      ctx.fillRect(screenX - spriteW * 0.45, top + spriteH * 0.42, spriteW * 0.9, spriteH * 0.07);
-      // Head
-      ctx.fillStyle = hitRed ? '#ffaaaa' : '#d2a278';
+      // Soft ground contact shadow under enemy feet
+      ctx.fillStyle = 'rgba(20, 14, 8, 0.38)';
       ctx.beginPath();
-      ctx.arc(screenX, top + spriteH * 0.14, spriteW * 0.2, 0, Math.PI * 2);
+      ctx.ellipse(screenX, top + spriteH * 0.94, spriteW * 0.42, spriteH * 0.06, 0, 0, Math.PI * 2);
       ctx.fill();
-      // Red bandana / mask
+
+      // Draw detailed Terrorist (T) sprite
+      const hitRed = e.hitFlash > 0;
+      // Boots
+      ctx.fillStyle = hitRed ? '#aa2222' : '#1f1b18';
+      ctx.fillRect(screenX - spriteW * 0.29, top + spriteH * 0.87, spriteW * 0.22, spriteH * 0.09);
+      ctx.fillRect(screenX + spriteW * 0.07, top + spriteH * 0.87, spriteW * 0.22, spriteH * 0.09);
+      // Cargo legs
+      ctx.fillStyle = hitRed ? '#ff4444' : '#4f4a3c';
+      ctx.fillRect(screenX - spriteW * 0.27, top + spriteH * 0.56, spriteW * 0.21, spriteH * 0.33);
+      ctx.fillRect(screenX + spriteW * 0.06, top + spriteH * 0.56, spriteW * 0.21, spriteH * 0.33);
+      // Shoulders / Arms
+      ctx.fillStyle = hitRed ? '#ff5555' : '#5e462f';
+      ctx.fillRect(screenX - spriteW * 0.42, top + spriteH * 0.26, spriteW * 0.84, spriteH * 0.16);
+      // Torso (olive tactical vest)
+      ctx.fillStyle = hitRed ? '#ff6666' : '#735638';
+      ctx.fillRect(screenX - spriteW * 0.31, top + spriteH * 0.24, spriteW * 0.62, spriteH * 0.35);
+      // Tactical vest pouches
+      ctx.fillStyle = hitRed ? '#dd4444' : '#3e3a32';
+      ctx.fillRect(screenX - spriteW * 0.24, top + spriteH * 0.38, spriteW * 0.14, spriteH * 0.12);
+      ctx.fillRect(screenX + spriteW * 0.1, top + spriteH * 0.38, spriteW * 0.14, spriteH * 0.12);
+      // Rifle across chest
+      ctx.fillStyle = '#1c1c1c';
+      ctx.fillRect(screenX - spriteW * 0.46, top + spriteH * 0.41, spriteW * 0.92, spriteH * 0.065);
+      ctx.fillStyle = '#7a4b26';
+      ctx.fillRect(screenX - spriteW * 0.46, top + spriteH * 0.41, spriteW * 0.22, spriteH * 0.075);
+      // Enemy muzzle flash
+      if (e.muzzleFlash > 0) {
+        ctx.fillStyle = 'rgba(255, 225, 95, 0.92)';
+        ctx.beginPath();
+        ctx.arc(screenX + spriteW * 0.44, top + spriteH * 0.44, spriteW * 0.22, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Head
+      ctx.fillStyle = hitRed ? '#ffaaaa' : '#d5a57a';
+      ctx.beginPath();
+      ctx.arc(screenX, top + spriteH * 0.14, spriteW * 0.19, 0, Math.PI * 2);
+      ctx.fill();
+      // Classic red shemagh / bandana & eyes
       ctx.fillStyle = '#b91c1c';
-      ctx.fillRect(screenX - spriteW * 0.19, top + spriteH * 0.14, spriteW * 0.38, spriteH * 0.08);
+      ctx.fillRect(screenX - spriteW * 0.19, top + spriteH * 0.12, spriteW * 0.38, spriteH * 0.09);
+      ctx.fillStyle = '#1a1a1a';
+      ctx.fillRect(screenX - spriteW * 0.11, top + spriteH * 0.1, spriteW * 0.06, spriteH * 0.025);
+      ctx.fillRect(screenX + spriteW * 0.05, top + spriteH * 0.1, spriteW * 0.06, spriteH * 0.025);
 
       // Tiny HP bar when damaged
       if (e.hp < 100 && dist < 10) {
