@@ -1,0 +1,1173 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CS 1.6 Lite - de_dust2 mini</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #111; color: #ffb422;
+    font-family: "Courier New", Consolas, monospace;
+  }
+  #game {
+    display: block; width: 100vw; height: 100vh; cursor: crosshair;
+  }
+  .overlay {
+    position: fixed; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    background: rgba(0, 0, 0, 0.72); z-index: 20;
+    text-align: center; padding: 20px;
+  }
+  .hidden { display: none !important; }
+  .title {
+    font-size: 46px; font-weight: bold; letter-spacing: 3px;
+    color: #ffb422; text-shadow: 0 3px 0 #5a3800, 0 0 18px rgba(255,180,34,0.4);
+    margin-bottom: 6px;
+  }
+  .subtitle {
+    color: #d6c299; font-size: 15px; margin-bottom: 24px; letter-spacing: 1px;
+  }
+  .btn {
+    background: #2b2416; border: 2px solid #ffb422; color: #ffb422;
+    padding: 12px 32px; font-size: 20px; font-weight: bold;
+    font-family: inherit; cursor: pointer; letter-spacing: 2px;
+    transition: background 0.15s, color 0.15s;
+  }
+  .btn:hover { background: #ffb422; color: #1a140a; }
+  .controls-grid {
+    margin-top: 22px; display: grid; grid-template-columns: repeat(2, auto);
+    gap: 6px 26px; font-size: 13px; color: #cfc6b2; text-align: left;
+    background: rgba(20, 16, 10, 0.7); padding: 14px 20px;
+    border: 1px solid rgba(255, 180, 34, 0.35);
+  }
+  .controls-grid b { color: #ffb422; }
+  #buyMenu {
+    position: fixed; inset: 0; background: rgba(0, 0, 0, 0.65);
+    display: flex; align-items: center; justify-content: center; z-index: 25;
+  }
+  .buy-panel {
+    width: 440px; max-width: 92vw; background: rgba(18, 16, 12, 0.94);
+    border: 2px solid #ffb422; padding: 18px; color: #eee;
+  }
+  .buy-header {
+    display: flex; justify-content: space-between; align-items: center;
+    border-bottom: 1px solid rgba(255,180,34,0.4); padding-bottom: 10px; margin-bottom: 12px;
+  }
+  .buy-header h2 { color: #ffb422; font-size: 20px; letter-spacing: 1px; }
+  .buy-money { color: #6eff6e; font-size: 20px; font-weight: bold; }
+  .buy-item {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 9px 12px; margin-bottom: 7px; cursor: pointer;
+    background: rgba(255,180,34,0.08); border: 1px solid rgba(255,180,34,0.28);
+    font-size: 15px;
+  }
+  .buy-item:hover { background: rgba(255,180,34,0.24); border-color: #ffb422; }
+  .buy-item.owned { border-color: #6eff6e; }
+  .buy-item.locked { opacity: 0.45; cursor: not-allowed; }
+  .buy-price { color: #6eff6e; font-weight: bold; }
+  .buy-footer {
+    margin-top: 10px; text-align: right; font-size: 12px; color: #bbb;
+  }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="startOverlay" class="overlay">
+  <div class="title">CS 1.6 LITE</div>
+  <div class="subtitle">de_dust2 mini — 單檔網頁版反恐精英</div>
+  <button id="startBtn" class="btn">開始遊戲 / PLAY</button>
+  <div class="controls-grid">
+    <div><b>W A S D</b> 移動</div><div><b>滑鼠</b> 瞄準 / 開槍</div>
+    <div><b>Shift</b> 靜走(精準)</div><div><b>右鍵</b> AWP 開鏡</div>
+    <div><b>R</b> 換彈</div><div><b>1 / 2 / 3</b> 切換武器</div>
+    <div><b>B</b> 購買選單</div><div><b>Space</b> 跳躍</div>
+    <div><b>ESC</b> 暫停 / 解鎖滑鼠</div><div><b>目標</b> 殲滅所有恐怖分子(T)</div>
+  </div>
+</div>
+
+<div id="buyMenu" class="hidden">
+  <div class="buy-panel">
+    <div class="buy-header">
+      <h2>購買選單 (BUY MENU)</h2>
+      <div id="buyMoney" class="buy-money">$800</div>
+    </div>
+    <div id="buyList"></div>
+    <div class="buy-footer">按 <b>B</b> 或 <b>ESC</b> 關閉</div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const startOverlay = document.getElementById('startOverlay');
+  const startBtn = document.getElementById('startBtn');
+  const buyMenuEl = document.getElementById('buyMenu');
+  const buyMoneyEl = document.getElementById('buyMoney');
+  const buyListEl = document.getElementById('buyList');
+
+  // Internal retro-crisp resolution scaled cleanly to viewport
+  const RENDER_W = 960;
+  const RENDER_H = 540;
+  canvas.width = RENDER_W;
+  canvas.height = RENDER_H;
+
+  // ==================== AUDIO SYNTH (Web Audio API) ====================
+  let audioCtx = null;
+  function initAudio() {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    }
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+  }
+
+  function playNoise(duration, filterFreq, volume, type = 'bandpass', decay = 2.5) {
+    if (!audioCtx) return;
+    const sampleRate = audioCtx.sampleRate;
+    const length = Math.floor(sampleRate * duration);
+    const buffer = audioCtx.createBuffer(1, length, sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < length; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / length, decay);
+    }
+    const src = audioCtx.createBufferSource();
+    src.buffer = buffer;
+    const filter = audioCtx.createBiquadFilter();
+    filter.type = type;
+    filter.frequency.value = filterFreq;
+    const gain = audioCtx.createGain();
+    gain.gain.value = volume;
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(audioCtx.destination);
+    src.start();
+  }
+
+  function playTone(freq, endFreq, duration, volume, type = 'square') {
+    if (!audioCtx) return;
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
+    const gain = audioCtx.createGain();
+    gain.gain.setValueAtTime(volume, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + duration);
+  }
+
+  const sfx = {
+    ak() { playNoise(0.16, 850, 0.36, 'lowpass', 2.1); playTone(180, 48, 0.09, 0.16, 'sawtooth'); },
+    m4() { playNoise(0.12, 1400, 0.28, 'bandpass', 2.8); playTone(260, 75, 0.07, 0.12, 'triangle'); },
+    awp() { playNoise(0.38, 600, 0.55, 'lowpass', 1.5); playTone(140, 28, 0.22, 0.28, 'sawtooth'); },
+    pistol() { playNoise(0.1, 1300, 0.22, 'bandpass', 3.0); playTone(320, 90, 0.06, 0.1, 'triangle'); },
+    deagle() { playNoise(0.18, 950, 0.35, 'lowpass', 2.0); playTone(200, 55, 0.1, 0.18, 'sawtooth'); },
+    knife() { playNoise(0.09, 2600, 0.12, 'highpass', 3.0); },
+    hit() { playTone(980, 620, 0.045, 0.09, 'sine'); },
+    headshot() { playTone(1450, 1950, 0.09, 0.16, 'triangle'); playNoise(0.08, 3200, 0.18, 'highpass', 3.5); },
+    reload() { playTone(520, 320, 0.06, 0.07, 'square'); },
+    buy() { playTone(660, 880, 0.08, 0.08, 'sine'); },
+    step() { playNoise(0.045, 420, 0.045, 'lowpass', 3.5); },
+    enemyShot() { playNoise(0.11, 720, 0.14, 'lowpass', 2.5); },
+    hurt() { playTone(150, 65, 0.12, 0.18, 'sawtooth'); },
+    roundStart() { playTone(440, 440, 0.09, 0.08, 'square'); setTimeout(() => playTone(660, 660, 0.14, 0.09, 'square'), 110); },
+    roundWin() { playTone(523, 523, 0.12, 0.09, 'triangle'); setTimeout(() => playTone(659, 659, 0.12, 0.09, 'triangle'), 110); setTimeout(() => playTone(784, 784, 0.24, 0.1, 'triangle'), 220); },
+    roundLose() { playTone(260, 180, 0.25, 0.12, 'sawtooth'); }
+  };
+
+  // ==================== MAP (de_dust2 inspired 16x16) ====================
+  // 0: empty, 1: sandstone wall, 2: wood crate, 3: green metal door, 4: dark stone pillar
+  const MAP_SIZE = 16;
+  const WORLD_MAP = [
+    [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+    [1,0,0,0,0,0,0,0,1,0,0,0,0,0,0,1],
+    [1,0,2,2,0,0,0,0,3,0,0,2,0,0,0,1],
+    [1,0,2,0,0,0,4,0,1,0,0,2,0,4,0,1],
+    [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+    [1,0,0,1,1,0,0,0,0,0,1,1,0,0,0,1],
+    [1,0,0,1,0,0,2,0,0,0,0,1,0,0,0,1],
+    [1,0,0,3,0,0,2,0,0,2,0,3,0,0,0,1],
+    [1,0,0,1,0,0,0,0,0,2,0,1,0,0,0,1],
+    [1,0,0,1,1,0,0,0,0,0,1,1,0,0,0,1],
+    [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+    [1,0,4,0,0,2,0,0,0,0,0,0,2,2,0,1],
+    [1,0,0,0,0,2,0,1,3,1,0,0,0,2,0,1],
+    [1,0,0,0,0,0,0,1,0,1,0,0,0,0,0,1],
+    [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+    [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+  ];
+
+  const T_SPAWNS = [
+    { x: 2.5, y: 1.8 }, { x: 13.5, y: 1.8 }, { x: 6.5, y: 2.2 },
+    { x: 10.5, y: 2.2 }, { x: 14.2, y: 4.5 }, { x: 1.8, y: 4.5 }
+  ];
+  const CT_SPAWN = { x: 8.5, y: 13.8, angle: -Math.PI / 2 };
+
+  // ==================== PROCEDURAL TEXTURES ====================
+  const TEX_SIZE = 64;
+  function makeTexture(drawFn) {
+    const c = document.createElement('canvas');
+    c.width = TEX_SIZE;
+    c.height = TEX_SIZE;
+    const t = c.getContext('2d');
+    drawFn(t);
+    return c;
+  }
+
+  const textures = {
+    1: makeTexture(t => { // Sandstone Dust2 brick
+      t.fillStyle = '#c8aa78';
+      t.fillRect(0, 0, 64, 64);
+      for (let i = 0; i < 180; i++) {
+        t.fillStyle = Math.random() > 0.5 ? 'rgba(255,240,200,0.16)' : 'rgba(95,70,40,0.14)';
+        t.fillRect(Math.random() * 64, Math.random() * 64, 2, 2);
+      }
+      t.strokeStyle = 'rgba(110,85,50,0.45)';
+      t.lineWidth = 2;
+      for (let y = 0; y < 64; y += 16) {
+        t.beginPath(); t.moveTo(0, y); t.lineTo(64, y); t.stroke();
+        const off = (y / 16) % 2 === 0 ? 0 : 16;
+        for (let x = off; x < 64; x += 32) {
+          t.beginPath(); t.moveTo(x, y); t.lineTo(x, y + 16); t.stroke();
+        }
+      }
+      t.fillStyle = 'rgba(80,60,35,0.22)';
+      t.fillRect(0, 56, 64, 8);
+    }),
+    2: makeTexture(t => { // Wooden crate
+      t.fillStyle = '#8b5e34';
+      t.fillRect(0, 0, 64, 64);
+      t.strokeStyle = '#533519';
+      t.lineWidth = 4;
+      t.strokeRect(2, 2, 60, 60);
+      t.lineWidth = 3;
+      t.beginPath(); t.moveTo(4, 4); t.lineTo(60, 60); t.stroke();
+      t.beginPath(); t.moveTo(60, 4); t.lineTo(4, 60); t.stroke();
+      t.strokeStyle = 'rgba(40,24,10,0.4)';
+      t.lineWidth = 1;
+      for (let y = 8; y < 64; y += 8) {
+        t.beginPath(); t.moveTo(0, y); t.lineTo(64, y); t.stroke();
+      }
+    }),
+    3: makeTexture(t => { // Green Dust2 double door
+      t.fillStyle = '#3d5a45';
+      t.fillRect(0, 0, 64, 64);
+      t.strokeStyle = '#243829';
+      t.lineWidth = 4;
+      t.strokeRect(2, 2, 60, 60);
+      t.beginPath(); t.moveTo(32, 0); t.lineTo(32, 64); t.stroke();
+      t.fillStyle = '#6f8772';
+      t.fillRect(24, 30, 4, 8);
+      t.fillRect(36, 30, 4, 8);
+      t.fillStyle = 'rgba(0,0,0,0.2)';
+      t.fillRect(0, 50, 64, 14);
+    }),
+    4: makeTexture(t => { // Dark stone pillar
+      t.fillStyle = '#8b7b63';
+      t.fillRect(0, 0, 64, 64);
+      t.fillStyle = '#6d5e49';
+      t.fillRect(0, 0, 10, 64);
+      t.fillRect(54, 0, 10, 64);
+      t.fillStyle = 'rgba(255,245,220,0.12)';
+      t.fillRect(10, 0, 44, 12);
+      t.fillStyle = 'rgba(0,0,0,0.18)';
+      t.fillRect(10, 52, 44, 12);
+    })
+  };
+
+  // ==================== WEAPONS ====================
+  const WEAPON_DEFS = {
+    usp:    { id: 'usp',    name: 'USP .45',    slot: 2, price: 0,    dmg: 26, hsMult: 3.1, fireRate: 0.22, mag: 12, reserve: 48,  spread: 0.018, auto: false, reload: 1.4, color: '#6b7280', sfx: 'pistol' },
+    deagle: { id: 'deagle', name: 'Desert Eagle', slot: 2, price: 650, dmg: 52, hsMult: 2.6, fireRate: 0.34, mag: 7,  reserve: 35,  spread: 0.016, auto: false, reload: 1.6, color: '#9ca3af', sfx: 'deagle' },
+    ak47:   { id: 'ak47',   name: 'AK-47',      slot: 1, price: 2500, dmg: 36, hsMult: 3.5, fireRate: 0.11, mag: 30, reserve: 90,  spread: 0.022, auto: true,  reload: 2.0, color: '#8f5934', sfx: 'ak' },
+    m4a1:   { id: 'm4a1',   name: 'M4A1',       slot: 1, price: 3100, dmg: 32, hsMult: 3.2, fireRate: 0.095, mag: 30, reserve: 90, spread: 0.014, auto: true,  reload: 1.9, color: '#3f454f', sfx: 'm4' },
+    awp:    { id: 'awp',    name: 'AWP',        slot: 1, price: 4750, dmg: 120, hsMult: 2.5, fireRate: 1.25, mag: 10, reserve: 30, spread: 0.002, auto: false, reload: 2.6, color: '#4c5f3f', sfx: 'awp', scope: true },
+    knife:  { id: 'knife',  name: 'Knife',      slot: 3, price: 0,    dmg: 55, hsMult: 1.5, fireRate: 0.45, mag: 999, reserve: 999, spread: 0.05, auto: false, reload: 0, color: '#cbd5e1', sfx: 'knife', melee: true }
+  };
+
+  // ==================== GAME STATE ====================
+  let gameStarted = false;
+  let buyOpen = false;
+  let pointerLocked = false;
+
+  const player = {
+    x: CT_SPAWN.x, y: CT_SPAWN.y, angle: CT_SPAWN.angle,
+    hp: 100, armor: 0, money: 800,
+    weapons: { 1: null, 2: 'usp', 3: 'knife' },
+    ammo: {
+      usp: { mag: 12, res: 48 },
+      deagle: { mag: 7, res: 35 },
+      ak47: { mag: 30, res: 90 },
+      m4a1: { mag: 30, res: 90 },
+      awp: { mag: 10, res: 30 },
+      knife: { mag: 1, res: 1 }
+    },
+    slot: 2,
+    scoped: false,
+    reloading: 0,
+    fireCd: 0,
+    recoil: 0,
+    flash: 0,
+    bob: 0,
+    jumpZ: 0,
+    jumpV: 0,
+    hurtFlash: 0,
+    stepTimer: 0,
+    moving: false
+  };
+
+  let ctScore = 0, tScore = 0;
+  let roundNum = 1;
+  let roundTime = 105;
+  let freezeTime = 3;
+  let roundEndTimer = 0;
+  let roundMessage = '';
+  let enemies = [];
+  let killFeed = [];
+  let hitMarker = 0;
+  let hitMarkerHS = false;
+  let tracers = [];
+  let keys = {};
+  let mouseDown = false;
+  const zBuffer = new Float32Array(RENDER_W);
+
+  function currentWeapon() {
+    const wid = player.weapons[player.slot] || 'knife';
+    return WEAPON_DEFS[wid];
+  }
+
+  function isWall(x, y) {
+    const mx = Math.floor(x), my = Math.floor(y);
+    if (mx < 0 || my < 0 || mx >= MAP_SIZE || my >= MAP_SIZE) return true;
+    return WORLD_MAP[my][mx] > 0;
+  }
+
+  function canMoveTo(x, y, r = 0.24) {
+    return !isWall(x - r, y - r) && !isWall(x + r, y - r) &&
+           !isWall(x - r, y + r) && !isWall(x + r, y + r);
+  }
+
+  function hasLineOfSight(x1, y1, x2, y2) {
+    const dx = x2 - x1, dy = y2 - y1;
+    const dist = Math.hypot(dx, dy);
+    const steps = Math.ceil(dist * 10);
+    for (let i = 1; i < steps; i++) {
+      const t = i / steps;
+      if (isWall(x1 + dx * t, y1 + dy * t)) return false;
+    }
+    return true;
+  }
+
+  function spawnEnemies() {
+    enemies = [];
+    const count = Math.min(5, 3 + Math.floor((roundNum - 1) / 2));
+    for (let i = 0; i < count; i++) {
+      const sp = T_SPAWNS[i % T_SPAWNS.length];
+      enemies.push({
+        id: i + 1,
+        x: sp.x + (Math.random() - 0.5) * 0.4,
+        y: sp.y + (Math.random() - 0.5) * 0.4,
+        hp: 100,
+        alive: true,
+        state: 'patrol',
+        targetX: 4 + Math.random() * 8,
+        targetY: 5 + Math.random() * 5,
+        fireCd: 0.6 + Math.random() * 0.8,
+        hitFlash: 0,
+        strafeDir: Math.random() > 0.5 ? 1 : -1,
+        strafeTimer: 1 + Math.random() * 2,
+        seenTimer: 0,
+        deadTimer: 0
+      });
+    }
+  }
+
+  function startRound(resetCash = false) {
+    if (resetCash) {
+      player.money = 800;
+      player.weapons = { 1: null, 2: 'usp', 3: 'knife' };
+      player.armor = 0;
+      ctScore = 0; tScore = 0; roundNum = 1;
+    }
+    player.x = CT_SPAWN.x;
+    player.y = CT_SPAWN.y;
+    player.angle = CT_SPAWN.angle;
+    player.hp = 100;
+    player.scoped = false;
+    player.reloading = 0;
+    player.recoil = 0;
+    player.fireCd = 0;
+    player.hurtFlash = 0;
+    player.slot = player.weapons[1] ? 1 : 2;
+    Object.keys(player.ammo).forEach(k => {
+      player.ammo[k].mag = WEAPON_DEFS[k].mag;
+      player.ammo[k].res = WEAPON_DEFS[k].reserve;
+    });
+    roundTime = 105;
+    freezeTime = 2.5;
+    roundEndTimer = 0;
+    roundMessage = '';
+    spawnEnemies();
+    sfx.roundStart();
+  }
+
+  function addKillFeed(text, isHS = false) {
+    killFeed.unshift({ text, isHS, time: 5 });
+    if (killFeed.length > 4) killFeed.pop();
+  }
+
+  // ==================== BUY MENU ====================
+  function renderBuyMenu() {
+    buyMoneyEl.textContent = `$${player.money}`;
+    const items = [
+      { key: 'armor', label: 'Kevlar + Helmet (防彈衣+頭盔)', price: 1000, owned: player.armor >= 100 },
+      { key: 'deagle', label: '[2] Desert Eagle', price: 650, owned: player.weapons[2] === 'deagle' },
+      { key: 'ak47', label: '[1] AK-47', price: 2500, owned: player.weapons[1] === 'ak47' },
+      { key: 'm4a1', label: '[1] M4A1', price: 3100, owned: player.weapons[1] === 'm4a1' },
+      { key: 'awp', label: '[1] AWP 狙擊槍', price: 4750, owned: player.weapons[1] === 'awp' },
+      { key: 'ammo', label: 'Full Ammo (補滿彈藥)', price: 200, owned: false }
+    ];
+    buyListEl.innerHTML = '';
+    items.forEach(item => {
+      const div = document.createElement('div');
+      const canAfford = player.money >= item.price;
+      div.className = 'buy-item' + (item.owned ? ' owned' : (!canAfford ? ' locked' : ''));
+      div.innerHTML = `<span>${item.label}${item.owned ? ' ✓' : ''}</span><span class="buy-price">$${item.price}</span>`;
+      div.onclick = () => {
+        if (item.owned || !canAfford) return;
+        player.money -= item.price;
+        if (item.key === 'armor') {
+          player.armor = 100;
+        } else if (item.key === 'ammo') {
+          Object.keys(player.ammo).forEach(k => {
+            player.ammo[k].mag = WEAPON_DEFS[k].mag;
+            player.ammo[k].res = WEAPON_DEFS[k].reserve;
+          });
+        } else {
+          const def = WEAPON_DEFS[item.key];
+          player.weapons[def.slot] = item.key;
+          player.ammo[item.key].mag = def.mag;
+          player.ammo[item.key].res = def.reserve;
+          player.slot = def.slot;
+          player.scoped = false;
+          player.reloading = 0;
+        }
+        sfx.buy();
+        renderBuyMenu();
+      };
+      buyListEl.appendChild(div);
+    });
+  }
+
+  function toggleBuyMenu(force) {
+    buyOpen = typeof force === 'boolean' ? force : !buyOpen;
+    if (buyOpen) {
+      renderBuyMenu();
+      buyMenuEl.classList.remove('hidden');
+      if (document.pointerLockElement === canvas) document.exitPointerLock();
+    } else {
+      buyMenuEl.classList.add('hidden');
+      if (gameStarted && document.pointerLockElement !== canvas) {
+        canvas.requestPointerLock();
+      }
+    }
+  }
+
+  // ==================== COMBAT ====================
+  function fireWeapon() {
+    if (player.reloading > 0 || player.fireCd > 0 || roundEndTimer > 0) return;
+    const w = currentWeapon();
+    const ammo = player.ammo[w.id];
+
+    if (!w.melee) {
+      if (ammo.mag <= 0) {
+        startReload();
+        return;
+      }
+      ammo.mag--;
+    }
+
+    player.fireCd = w.fireRate;
+    player.flash = w.melee ? 0 : 0.06;
+    player.recoil = Math.min(1, player.recoil + (w.id === 'awp' ? 0.9 : w.id === 'ak47' ? 0.36 : 0.22));
+    sfx[w.sfx]();
+
+    // Hitscan check against alive enemies
+    const spread = (player.scoped ? 0.0005 : w.spread) + (player.moving ? 0.025 : 0) + player.recoil * 0.02;
+    const aimOffset = (Math.random() - 0.5) * spread;
+    const maxDist = w.melee ? 1.65 : 22;
+
+    let bestEnemy = null;
+    let bestDist = maxDist;
+    let isHS = false;
+
+    for (const e of enemies) {
+      if (!e.alive) continue;
+      const dx = e.x - player.x;
+      const dy = e.y - player.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist > bestDist) continue;
+      let diff = Math.atan2(dy, dx) - (player.angle + aimOffset);
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+
+      const hitAngle = Math.atan2(0.28, dist);
+      if (Math.abs(diff) < hitAngle && hasLineOfSight(player.x, player.y, e.x, e.y)) {
+        bestDist = dist;
+        bestEnemy = e;
+        // Tighter inner angle counts as Headshot
+        isHS = !w.melee && Math.abs(diff) < hitAngle * 0.38;
+      }
+    }
+
+    if (bestEnemy) {
+      const dmg = Math.round(w.dmg * (isHS ? w.hsMult : 1));
+      bestEnemy.hp -= dmg;
+      bestEnemy.hitFlash = 0.14;
+      bestEnemy.seenTimer = 4;
+      hitMarker = 0.16;
+      hitMarkerHS = isHS;
+      if (isHS) sfx.headshot(); else sfx.hit();
+
+      if (bestEnemy.hp <= 0) {
+        bestEnemy.alive = false;
+        bestEnemy.deadTimer = 2.0;
+        const reward = isHS ? 450 : 300;
+        player.money = Math.min(16000, player.money + reward);
+        addKillFeed(`CT [${w.name}]${isHS ? ' (HS)' : ''} T#${bestEnemy.id}`, isHS);
+        checkRoundEnd();
+      }
+    }
+
+    if (w.id === 'awp') player.scoped = false;
+    if (!w.melee && ammo.mag === 0 && ammo.res > 0) startReload();
+  }
+
+  function startReload() {
+    const w = currentWeapon();
+    if (w.melee || player.reloading > 0) return;
+    const ammo = player.ammo[w.id];
+    if (ammo.mag >= w.mag || ammo.res <= 0) return;
+    player.reloading = w.reload;
+    player.scoped = false;
+    sfx.reload();
+  }
+
+  function checkRoundEnd() {
+    if (roundEndTimer > 0) return;
+    const aliveT = enemies.filter(e => e.alive).length;
+    if (aliveT === 0) {
+      ctScore++;
+      roundNum++;
+      player.money = Math.min(16000, player.money + 3250);
+      roundMessage = 'COUNTER-TERRORISTS WIN';
+      roundEndTimer = 3.2;
+      sfx.roundWin();
+    } else if (player.hp <= 0) {
+      tScore++;
+      roundNum++;
+      player.money = Math.min(16000, player.money + 1400);
+      roundMessage = 'TERRORISTS WIN';
+      roundEndTimer = 3.2;
+      sfx.roundLose();
+    } else if (roundTime <= 0) {
+      tScore++;
+      roundNum++;
+      player.money = Math.min(16000, player.money + 1400);
+      roundMessage = 'TIME EXPIRED - T WIN';
+      roundEndTimer = 3.2;
+      sfx.roundLose();
+    }
+  }
+
+  // ==================== UPDATE LOOP ====================
+  function update(dt) {
+    if (!gameStarted || buyOpen) return;
+
+    if (freezeTime > 0) freezeTime = Math.max(0, freezeTime - dt);
+    if (roundEndTimer > 0) {
+      roundEndTimer -= dt;
+      if (roundEndTimer <= 0) startRound(false);
+    } else if (freezeTime <= 0) {
+      roundTime = Math.max(0, roundTime - dt);
+      if (roundTime <= 0) checkRoundEnd();
+    }
+
+    // Decay timers
+    if (player.fireCd > 0) player.fireCd = Math.max(0, player.fireCd - dt);
+    if (player.flash > 0) player.flash = Math.max(0, player.flash - dt);
+    if (player.hurtFlash > 0) player.hurtFlash = Math.max(0, player.hurtFlash - dt);
+    if (hitMarker > 0) hitMarker = Math.max(0, hitMarker - dt);
+    player.recoil = Math.max(0, player.recoil - dt * 2.4);
+
+    if (player.reloading > 0) {
+      player.reloading -= dt;
+      if (player.reloading <= 0) {
+        const w = currentWeapon();
+        const ammo = player.ammo[w.id];
+        const need = w.mag - ammo.mag;
+        const take = Math.min(need, ammo.res);
+        ammo.mag += take;
+        ammo.res -= take;
+        player.reloading = 0;
+      }
+    }
+
+    // Movement
+    let fx = 0, fy = 0;
+    if (player.hp > 0 && freezeTime <= 0) {
+      const cos = Math.cos(player.angle), sin = Math.sin(player.angle);
+      if (keys['KeyW']) { fx += cos; fy += sin; }
+      if (keys['KeyS']) { fx -= cos; fy -= sin; }
+      if (keys['KeyA']) { fx += sin; fy -= cos; }
+      if (keys['KeyD']) { fx -= sin; fy += cos; }
+    }
+    const len = Math.hypot(fx, fy);
+    player.moving = len > 0.01;
+    if (player.moving) {
+      const w = currentWeapon();
+      const speed = (keys['ShiftLeft'] || keys['ShiftRight'] ? 2.1 : 3.9) * (w.melee ? 1.18 : 1) * (player.scoped ? 0.55 : 1);
+      const nx = player.x + (fx / len) * speed * dt;
+      const ny = player.y + (fy / len) * speed * dt;
+      if (canMoveTo(nx, player.y)) player.x = nx;
+      if (canMoveTo(player.x, ny)) player.y = ny;
+      player.bob += dt * (keys['ShiftLeft'] ? 6 : 11);
+      player.stepTimer -= dt;
+      if (player.stepTimer <= 0 && !keys['ShiftLeft']) {
+        sfx.step();
+        player.stepTimer = 0.36;
+      }
+    }
+
+    // Jump visual
+    if (player.jumpZ > 0 || player.jumpV !== 0) {
+      player.jumpZ += player.jumpV * dt;
+      player.jumpV -= 420 * dt;
+      if (player.jumpZ <= 0) { player.jumpZ = 0; player.jumpV = 0; }
+    }
+
+    // Auto fire
+    if (mouseDown && pointerLocked && currentWeapon().auto && player.hp > 0) {
+      fireWeapon();
+    }
+
+    // Update bots
+    if (freezeTime <= 0 && roundEndTimer <= 0) {
+      for (const e of enemies) {
+        if (!e.alive) {
+          if (e.deadTimer > 0) e.deadTimer -= dt;
+          continue;
+        }
+        if (e.hitFlash > 0) e.hitFlash -= dt;
+        const dx = player.x - e.x, dy = player.y - e.y;
+        const dist = Math.hypot(dx, dy);
+        const canSee = player.hp > 0 && dist < 11.5 && hasLineOfSight(e.x, e.y, player.x, player.y);
+
+        if (canSee) {
+          e.seenTimer = 3.0;
+          e.strafeTimer -= dt;
+          if (e.strafeTimer <= 0) { e.strafeDir *= -1; e.strafeTimer = 0.9 + Math.random() * 1.4; }
+          // Strafe perpendicular to player
+          const px = -dy / dist * e.strafeDir;
+          const py = dx / dist * e.strafeDir;
+          const spd = 1.65;
+          if (canMoveTo(e.x + px * spd * dt, e.y, 0.28)) e.x += px * spd * dt;
+          if (canMoveTo(e.x, e.y + py * spd * dt, 0.28)) e.y += py * spd * dt;
+
+          e.fireCd -= dt;
+          if (e.fireCd <= 0) {
+            e.fireCd = 0.72 + Math.random() * 0.55;
+            sfx.enemyShot();
+            const hitChance = Math.max(0.18, 0.52 - dist * 0.03);
+            if (Math.random() < hitChance) {
+              const rawDmg = 10 + Math.floor(Math.random() * 9);
+              const actual = player.armor > 0 ? Math.round(rawDmg * 0.55) : rawDmg;
+              if (player.armor > 0) player.armor = Math.max(0, player.armor - Math.round(rawDmg * 0.45));
+              player.hp = Math.max(0, player.hp - actual);
+              player.hurtFlash = 0.25;
+              sfx.hurt();
+              if (player.hp <= 0) {
+                addKillFeed(`T#${e.id} [AK-47] CT`);
+                checkRoundEnd();
+              }
+            }
+          }
+        } else {
+          if (e.seenTimer > 0) e.seenTimer -= dt;
+          const tx = e.targetX - e.x, ty = e.targetY - e.y;
+          const tdist = Math.hypot(tx, ty);
+          if (tdist < 0.6) {
+            e.targetX = 1.5 + Math.random() * (MAP_SIZE - 3);
+            e.targetY = 1.5 + Math.random() * (MAP_SIZE - 4);
+          } else {
+            const spd = 1.8;
+            const nx = e.x + (tx / tdist) * spd * dt;
+            const ny = e.y + (ty / tdist) * spd * dt;
+            if (canMoveTo(nx, e.y, 0.28)) e.x = nx; else e.targetX = 1.5 + Math.random() * (MAP_SIZE - 3);
+            if (canMoveTo(e.x, ny, 0.28)) e.y = ny; else e.targetY = 1.5 + Math.random() * (MAP_SIZE - 4);
+          }
+        }
+      }
+    }
+
+    // Kill feed decay
+    for (let i = killFeed.length - 1; i >= 0; i--) {
+      killFeed[i].time -= dt;
+      if (killFeed[i].time <= 0) killFeed.splice(i, 1);
+    }
+  }
+
+  // ==================== RENDERER ====================
+  function render() {
+    const horizon = RENDER_H / 2 + player.jumpZ;
+
+    // Sky (bright Dust2 desert blue)
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, horizon);
+    skyGrad.addColorStop(0, '#4f82b8');
+    skyGrad.addColorStop(1, '#c8d6dc');
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(0, 0, RENDER_W, horizon);
+
+    // Ground (warm sandy Dust2 floor)
+    const flrGrad = ctx.createLinearGradient(0, horizon, 0, RENDER_H);
+    flrGrad.addColorStop(0, '#a68c64');
+    flrGrad.addColorStop(1, '#cbb185');
+    ctx.fillStyle = flrGrad;
+    ctx.fillRect(0, horizon, RENDER_W, RENDER_H - horizon);
+
+    // Raycast walls (DDA)
+    const fov = player.scoped ? 0.42 : 1.12;
+    const dirX = Math.cos(player.angle), dirY = Math.sin(player.angle);
+    const planeX = -dirY * Math.tan(fov / 2), planeY = dirX * Math.tan(fov / 2);
+
+    for (let x = 0; x < RENDER_W; x += 2) {
+      const camX = (2 * x) / RENDER_W - 1;
+      const rayDirX = dirX + planeX * camX;
+      const rayDirY = dirY + planeY * camX;
+
+      let mapX = Math.floor(player.x), mapY = Math.floor(player.y);
+      const deltaX = Math.abs(1 / (rayDirX || 1e-6));
+      const deltaY = Math.abs(1 / (rayDirY || 1e-6));
+      let stepX, stepY, sideDistX, sideDistY;
+
+      if (rayDirX < 0) { stepX = -1; sideDistX = (player.x - mapX) * deltaX; }
+      else { stepX = 1; sideDistX = (mapX + 1.0 - player.x) * deltaX; }
+      if (rayDirY < 0) { stepY = -1; sideDistY = (player.y - mapY) * deltaY; }
+      else { stepY = 1; sideDistY = (mapY + 1.0 - player.y) * deltaY; }
+
+      let hit = 0, side = 0;
+      for (let i = 0; i < 40 && !hit; i++) {
+        if (sideDistX < sideDistY) { sideDistX += deltaX; mapX += stepX; side = 0; }
+        else { sideDistY += deltaY; mapY += stepY; side = 1; }
+        if (mapX < 0 || mapY < 0 || mapX >= MAP_SIZE || mapY >= MAP_SIZE) { hit = 1; break; }
+        if (WORLD_MAP[mapY][mapX] > 0) hit = WORLD_MAP[mapY][mapX];
+      }
+
+      const perpDist = Math.max(0.05, side === 0 ? sideDistX - deltaX : sideDistY - deltaY);
+      zBuffer[x] = perpDist;
+      zBuffer[x + 1] = perpDist;
+
+      const lineH = Math.floor(RENDER_H / perpDist * (player.scoped ? 1.55 : 1));
+      const drawStart = Math.floor(horizon - lineH / 2);
+
+      let wallX = side === 0 ? player.y + perpDist * rayDirY : player.x + perpDist * rayDirX;
+      wallX -= Math.floor(wallX);
+      const texX = Math.min(TEX_SIZE - 1, Math.floor(wallX * TEX_SIZE));
+      const tex = textures[hit] || textures[1];
+
+      ctx.drawImage(tex, texX, 0, 1, TEX_SIZE, x, drawStart, 2, lineH);
+
+      // Subtle directional shading & distance fog
+      const shade = Math.min(0.68, (side === 1 ? 0.16 : 0) + perpDist * 0.032);
+      if (shade > 0.02) {
+        ctx.fillStyle = `rgba(32, 24, 14, ${shade.toFixed(2)})`;
+        ctx.fillRect(x, drawStart, 2, lineH);
+      }
+    }
+
+    // Draw enemy sprites sorted back-to-front
+    const sorted = enemies
+      .filter(e => e.alive || e.deadTimer > 0)
+      .map(e => ({ e, dist: Math.hypot(e.x - player.x, e.y - player.y) }))
+      .sort((a, b) => b.dist - a.dist);
+
+    const invDet = 1.0 / (planeX * dirY - dirX * planeY);
+    for (const { e, dist } of sorted) {
+      if (dist < 0.25) continue;
+      const sx = e.x - player.x, sy = e.y - player.y;
+      const tx = invDet * (dirY * sx - dirX * sy);
+      const ty = invDet * (-planeY * sx + planeX * sy);
+      if (ty <= 0.1) continue;
+
+      const screenX = Math.floor((RENDER_W / 2) * (1 + tx / ty));
+      const spriteH = Math.abs(Math.floor(RENDER_H / ty * (player.scoped ? 1.55 : 1)));
+      const spriteW = spriteH * 0.56;
+      const top = Math.floor(horizon - spriteH * 0.45);
+      const left = Math.floor(screenX - spriteW / 2);
+
+      // Occlusion check at center
+      const checkX = Math.max(0, Math.min(RENDER_W - 1, screenX));
+      if (ty >= zBuffer[checkX]) continue;
+
+      ctx.save();
+      if (!e.alive) {
+        ctx.globalAlpha = Math.max(0, e.deadTimer / 2);
+        // Fallen silhouette
+        ctx.fillStyle = '#3b2b1d';
+        ctx.fillRect(left, horizon + spriteH * 0.34, spriteW * 1.15, spriteH * 0.14);
+        ctx.restore();
+        continue;
+      }
+
+      // Draw Terrorist (T) sprite - Desert camo & classic red headband/shemagh
+      const hitRed = e.hitFlash > 0;
+      // Legs
+      ctx.fillStyle = hitRed ? '#ff4444' : '#4a4638';
+      ctx.fillRect(screenX - spriteW * 0.28, top + spriteH * 0.58, spriteW * 0.22, spriteH * 0.36);
+      ctx.fillRect(screenX + spriteW * 0.06, top + spriteH * 0.58, spriteW * 0.22, spriteH * 0.36);
+      // Torso (olive/brown vest)
+      ctx.fillStyle = hitRed ? '#ff6666' : '#6e5236';
+      ctx.fillRect(screenX - spriteW * 0.32, top + spriteH * 0.25, spriteW * 0.64, spriteH * 0.36);
+      // Rifle across chest
+      ctx.fillStyle = '#1e1e1e';
+      ctx.fillRect(screenX - spriteW * 0.45, top + spriteH * 0.42, spriteW * 0.9, spriteH * 0.07);
+      // Head
+      ctx.fillStyle = hitRed ? '#ffaaaa' : '#d2a278';
+      ctx.beginPath();
+      ctx.arc(screenX, top + spriteH * 0.14, spriteW * 0.2, 0, Math.PI * 2);
+      ctx.fill();
+      // Red bandana / mask
+      ctx.fillStyle = '#b91c1c';
+      ctx.fillRect(screenX - spriteW * 0.19, top + spriteH * 0.14, spriteW * 0.38, spriteH * 0.08);
+
+      // Tiny HP bar when damaged
+      if (e.hp < 100 && dist < 10) {
+        const bw = spriteW * 0.6;
+        ctx.fillStyle = 'rgba(0,0,0,0.6)';
+        ctx.fillRect(screenX - bw / 2, top - 8, bw, 4);
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(screenX - bw / 2, top - 8, bw * (e.hp / 100), 4);
+      }
+      ctx.restore();
+    }
+
+    // Scope overlay OR Weapon viewmodel
+    if (player.scoped) {
+      drawScope();
+    } else {
+      drawWeapon();
+      drawCrosshair();
+    }
+
+    // Damage vignette
+    if (player.hurtFlash > 0) {
+      ctx.fillStyle = `rgba(220, 20, 20, ${player.hurtFlash * 1.4})`;
+      ctx.fillRect(0, 0, RENDER_W, RENDER_H);
+    }
+
+    // HUD
+    drawHUD();
+  }
+
+  function drawScope() {
+    ctx.fillStyle = '#000';
+    ctx.beginPath();
+    ctx.rect(0, 0, RENDER_W, RENDER_H);
+    ctx.arc(RENDER_W / 2, RENDER_H / 2, 215, 0, Math.PI * 2, true);
+    ctx.fill();
+
+    ctx.strokeStyle = '#000';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(RENDER_W / 2 - 215, RENDER_H / 2); ctx.lineTo(RENDER_W / 2 + 215, RENDER_H / 2);
+    ctx.moveTo(RENDER_W / 2, RENDER_H / 2 - 215); ctx.lineTo(RENDER_W / 2, RENDER_H / 2 + 215);
+    ctx.stroke();
+
+    ctx.fillStyle = '#ff2222';
+    ctx.beginPath();
+    ctx.arc(RENDER_W / 2, RENDER_H / 2, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function drawWeapon() {
+    const w = currentWeapon();
+    const bobX = Math.sin(player.bob) * (player.moving ? 6 : 0);
+    const bobY = Math.abs(Math.cos(player.bob)) * (player.moving ? 7 : 0);
+    const reloadOffset = player.reloading > 0 ? Math.sin(player.reloading * 5) * 45 + 35 : 0;
+    const kickY = player.recoil * 26;
+
+    const bx = RENDER_W * 0.68 + bobX;
+    const by = RENDER_H - 12 + bobY + kickY + reloadOffset;
+
+    ctx.save();
+    ctx.translate(bx, by);
+
+    // Muzzle flash
+    if (player.flash > 0 && !w.melee) {
+      ctx.fillStyle = 'rgba(255, 225, 90, 0.9)';
+      ctx.beginPath();
+      ctx.arc(-85, -138, 22 + Math.random() * 14, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255, 255, 200, 0.95)';
+      ctx.beginPath();
+      ctx.arc(-85, -138, 10, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    if (w.melee) {
+      ctx.rotate(-0.2 + player.recoil * 0.6);
+      ctx.fillStyle = '#3b2f2f';
+      ctx.fillRect(-16, -90, 24, 90);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.beginPath();
+      ctx.moveTo(-12, -90); ctx.lineTo(6, -180); ctx.lineTo(14, -90); ctx.closePath();
+      ctx.fill();
+    } else if (w.id === 'awp') {
+      // Olive body + long barrel + scope
+      ctx.fillStyle = '#4c5f3f';
+      ctx.fillRect(-20, -110, 36, 120);
+      ctx.fillStyle = '#222';
+      ctx.fillRect(-14, -220, 14, 130);
+      ctx.fillRect(-24, -145, 28, 34);
+    } else if (w.id === 'ak47') {
+      // Iconic wood & steel AK
+      ctx.fillStyle = '#8f5934';
+      ctx.fillRect(-18, -95, 34, 105);
+      ctx.fillStyle = '#282828';
+      ctx.fillRect(-15, -185, 20, 100);
+      ctx.fillStyle = '#754424';
+      ctx.fillRect(-17, -155, 24, 38);
+      ctx.fillStyle = '#1f1f1f';
+      ctx.fillRect(-10, -195, 8, 22);
+    } else if (w.id === 'm4a1') {
+      ctx.fillStyle = '#374151';
+      ctx.fillRect(-20, -100, 36, 110);
+      ctx.fillStyle = '#1f2937';
+      ctx.fillRect(-14, -185, 18, 95);
+      ctx.fillRect(-22, -135, 32, 10);
+    } else {
+      // Pistol
+      ctx.fillStyle = w.color;
+      ctx.fillRect(-18, -115, 30, 80);
+      ctx.fillStyle = '#262626';
+      ctx.fillRect(-15, -135, 24, 48);
+    }
+    ctx.restore();
+  }
+
+  function drawCrosshair() {
+    const cx = RENDER_W / 2, cy = RENDER_H / 2;
+    const gap = 5 + (player.moving ? 6 : 0) + player.recoil * 16;
+    const len = 7;
+
+    ctx.strokeStyle = '#00ff44';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(cx - gap - len, cy); ctx.lineTo(cx - gap, cy);
+    ctx.moveTo(cx + gap, cy); ctx.lineTo(cx + gap + len, cy);
+    ctx.moveTo(cx, cy - gap - len); ctx.lineTo(cx, cy - gap);
+    ctx.moveTo(cx, cy + gap); ctx.lineTo(cx, cy + gap + len);
+    ctx.stroke();
+
+    if (hitMarker > 0) {
+      ctx.strokeStyle = hitMarkerHS ? '#ff2222' : '#ffffff';
+      ctx.lineWidth = 2;
+      const h = 5;
+      ctx.beginPath();
+      ctx.moveTo(cx - h - 3, cy - h - 3); ctx.lineTo(cx - 3, cy - 3);
+      ctx.moveTo(cx + h + 3, cy - h - 3); ctx.lineTo(cx + 3, cy - 3);
+      ctx.moveTo(cx - h - 3, cy + h + 3); ctx.lineTo(cx - 3, cy + 3);
+      ctx.moveTo(cx + h + 3, cy + h + 3); ctx.lineTo(cx + 3, cy + 3);
+      ctx.stroke();
+    }
+  }
+
+  function drawHUD() {
+    const w = currentWeapon();
+    const ammo = player.ammo[w.id];
+
+    // Top-left Radar
+    const rSize = 112;
+    const rx = 16, ry = 16;
+    ctx.save();
+    ctx.fillStyle = 'rgba(12, 28, 16, 0.72)';
+    ctx.strokeStyle = 'rgba(120, 220, 140, 0.65)';
+    ctx.lineWidth = 1.5;
+    ctx.fillRect(rx, ry, rSize, rSize);
+    ctx.strokeRect(rx, ry, rSize, rSize);
+
+    const cell = rSize / MAP_SIZE;
+    ctx.fillStyle = 'rgba(160, 210, 160, 0.45)';
+    for (let y = 0; y < MAP_SIZE; y++) {
+      for (let x = 0; x < MAP_SIZE; x++) {
+        if (WORLD_MAP[y][x] > 0) ctx.fillRect(rx + x * cell, ry + y * cell, cell, cell);
+      }
+    }
+    // Player dot & direction
+    const px = rx + player.x * cell, py = ry + player.y * cell;
+    ctx.strokeStyle = '#6eff6e';
+    ctx.beginPath();
+    ctx.moveTo(px, py);
+    ctx.lineTo(px + Math.cos(player.angle) * 10, py + Math.sin(player.angle) * 10);
+    ctx.stroke();
+    ctx.fillStyle = '#00ff66';
+    ctx.beginPath(); ctx.arc(px, py, 2.5, 0, Math.PI * 2); ctx.fill();
+
+    // Enemies on radar when spotted
+    for (const e of enemies) {
+      if (!e.alive || e.seenTimer <= 0) continue;
+      ctx.fillStyle = '#ff3333';
+      ctx.beginPath();
+      ctx.arc(rx + e.x * cell, ry + e.y * cell, 2.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // Top-center Score & Timer
+    const mins = Math.floor(roundTime / 60);
+    const secs = String(Math.floor(roundTime % 60)).padStart(2, '0');
+    ctx.fillStyle = 'rgba(0,0,0,0.5)';
+    ctx.fillRect(RENDER_W / 2 - 96, 12, 192, 34);
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 18px "Courier New", monospace';
+    ctx.fillStyle = '#5bb8ff';
+    ctx.fillText(`CT ${ctScore}`, RENDER_W / 2 - 58, 35);
+    ctx.fillStyle = '#ffb422';
+    ctx.fillText(`${mins}:${secs}`, RENDER_W / 2, 35);
+    ctx.fillStyle = '#ff6b52';
+    ctx.fillText(`${tScore} T`, RENDER_W / 2 + 58, 35);
+
+    // Top-right Kill Feed
+    ctx.textAlign = 'right';
+    ctx.font = 'bold 13px "Courier New", monospace';
+    killFeed.forEach((k, i) => {
+      ctx.fillStyle = k.isHS ? '#ff5555' : '#ffe399';
+      ctx.fillText(k.text, RENDER_W - 18, 28 + i * 18);
+    });
+
+    // Bottom classic CS 1.6 HUD digits
+    ctx.fillStyle = 'rgba(0,0,0,0.45)';
+    ctx.fillRect(16, RENDER_H - 52, 230, 38);
+    ctx.fillRect(RENDER_W - 220, RENDER_H - 52, 204, 38);
+
+    ctx.textAlign = 'left';
+    ctx.font = 'bold 26px "Courier New", monospace';
+    ctx.fillStyle = player.hp <= 25 ? '#ff3333' : '#ffb422';
+    ctx.fillText(`+ ${player.hp}`, 26, RENDER_H - 24);
+    ctx.fillStyle = '#ffb422';
+    ctx.fillText(`⛨ ${player.armor}`, 132, RENDER_H - 24);
+
+    // Money
+    ctx.textAlign = 'right';
+    ctx.font = 'bold 20px "Courier New", monospace';
+    ctx.fillStyle = '#6eff6e';
+    ctx.fillText(`$${player.money}`, RENDER_W - 22, RENDER_H - 64);
+
+    // Ammo
+    ctx.font = 'bold 26px "Courier New", monospace';
+    ctx.fillStyle = '#ffb422';
+    if (w.melee) {
+      ctx.fillText('KNIFE', RENDER_W - 26, RENDER_H - 24);
+    } else if (player.reloading > 0) {
+      ctx.fillText('RELOAD', RENDER_W - 26, RENDER_H - 24);
+    } else {
+      ctx.fillText(`${ammo.mag} | ${ammo.res}`, RENDER_W - 26, RENDER_H - 24);
+    }
+
+    // Weapon name
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 13px "Courier New", monospace';
+    ctx.fillStyle = 'rgba(255,210,120,0.85)';
+    ctx.fillText(`[${player.slot}] ${w.name}`, RENDER_W / 2, RENDER_H - 18);
+
+    // Round end / Freeze banners
+    if (roundMessage) {
+      ctx.fillStyle = 'rgba(0,0,0,0.58)';
+      ctx.fillRect(0, RENDER_H / 2 - 36, RENDER_W, 68);
+      ctx.font = 'bold 34px "Courier New", monospace';
+      ctx.fillStyle = roundMessage.includes('COUNTER') ? '#5bb8ff' : '#ff6b52';
+      ctx.fillText(roundMessage, RENDER_W / 2, RENDER_H / 2 + 10);
+    } else if (freezeTime > 0 && gameStarted) {
+      ctx.font = 'bold 18px "Courier New", monospace';
+      ctx.fillStyle = '#ffb422';
+      ctx.fillText(`按 B 購買裝備 (${freezeTime.toFixed(1)}s)`, RENDER_W / 2, 74);
+    }
+  }
+
+  // ==================== INPUT ====================
+  window.addEventListener('keydown', e => {
+    keys[e.code] = true;
+    if (!gameStarted) return;
+    if (e.code === 'KeyB') { toggleBuyMenu(); return; }
+    if (e.code === 'Escape' && buyOpen) { toggleBuyMenu(false); return; }
+    if (buyOpen) return;
+
+    if (e.code === 'KeyR') startReload();
+    if (e.code === 'Digit1' && player.weapons[1]) { player.slot = 1; player.scoped = false; player.reloading = 0; }
+    if (e.code === 'Digit2' && player.weapons[2]) { player.slot = 2; player.scoped = false; player.reloading = 0; }
+    if (e.code === 'Digit3') { player.slot = 3; player.scoped = false; player.reloading = 0; }
+    if (e.code === 'Space' && player.jumpZ === 0) player.jumpV = 115;
+  });
+
+  window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+  window.addEventListener('mousemove', e => {
+    if (!pointerLocked || buyOpen || !gameStarted) return;
+    const sens = player.scoped ? 0.0011 : 0.0024;
+    player.angle += e.movementX * sens;
+  });
+
+  canvas.addEventListener('mousedown', e => {
+    if (!gameStarted || buyOpen) return;
+    initAudio();
+    if (document.pointerLockElement !== canvas) {
+      canvas.requestPointerLock();
+      return;
+    }
+    if (e.button === 0) {
+      mouseDown = true;
+      fireWeapon();
+    } else if (e.button === 2) {
+      const w = currentWeapon();
+      if (w.scope && player.reloading <= 0) player.scoped = !player.scoped;
+    }
+  });
+
+  window.addEventListener('mouseup', e => { if (e.button === 0) mouseDown = false; });
+  canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+  document.addEventListener('pointerlockchange', () => {
+    pointerLocked = document.pointerLockElement === canvas;
+  });
+
+  startBtn.addEventListener('click', () => {
+    initAudio();
+    startOverlay.classList.add('hidden');
+    gameStarted = true;
+    startRound(true);
+    canvas.requestPointerLock();
+  });
+
+  // ==================== MAIN LOOP ====================
+  let lastTime = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+    update(dt);
+    render();
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
