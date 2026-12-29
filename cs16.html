@@ -81,7 +81,7 @@
   <button id="startBtn" class="btn">開始遊戲 / PLAY</button>
   <div class="controls-grid">
     <div><b>W A S D</b> 移動</div><div><b>滑鼠</b> 瞄準 / 開槍</div>
-    <div><b>Shift</b> 靜走(精準)</div><div><b>右鍵</b> AWP 開鏡</div>
+    <div><b>C</b> 滑鏟 (0.2s後可跳)</div><div><b>E</b> 治療 (+45血/+25盾)</div>
     <div><b>R</b> 換彈</div><div><b>1 / 2 / 3</b> 切換武器</div>
     <div><b>B</b> 購買選單</div><div><b>Space</b> 跳躍</div>
     <div><b>ESC</b> 暫停 / 解鎖滑鼠</div><div><b>目標</b> 殲滅所有恐怖分子(T)</div>
@@ -168,6 +168,7 @@
   const sfx = {
     ak() { playNoise(0.16, 850, 0.36, 'lowpass', 2.1); playTone(180, 48, 0.09, 0.16, 'sawtooth'); },
     m4() { playNoise(0.12, 1400, 0.28, 'bandpass', 2.8); playTone(260, 75, 0.07, 0.12, 'triangle'); },
+    m249() { playNoise(0.14, 760, 0.38, 'lowpass', 2.0); playTone(165, 42, 0.08, 0.18, 'sawtooth'); playNoise(0.06, 2200, 0.1, 'bandpass', 3.5); },
     awp() { playNoise(0.38, 600, 0.55, 'lowpass', 1.5); playTone(140, 28, 0.22, 0.28, 'sawtooth'); },
     pistol() { playNoise(0.1, 1300, 0.22, 'bandpass', 3.0); playTone(320, 90, 0.06, 0.1, 'triangle'); },
     deagle() { playNoise(0.18, 950, 0.35, 'lowpass', 2.0); playTone(200, 55, 0.1, 0.18, 'sawtooth'); },
@@ -187,33 +188,40 @@
   // ==================== MAP (de_dust2 inspired 16x16) ====================
   // 0: empty, 1: sandstone wall, 2: wood crate, 3: green metal door, 4: dark stone pillar
   const MAP_SIZE = 16;
+  // Clean, symmetrical, evenly spaced open arena with Red (3), Green (5), and Blue (6) shipping containers
   const WORLD_MAP = [
     [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
-    [1,0,0,0,0,0,0,0,1,0,0,0,0,0,0,1],
-    [1,0,2,2,0,0,0,0,3,0,0,2,0,0,0,1],
-    [1,0,2,0,0,0,4,0,1,0,0,2,0,4,0,1],
     [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
-    [1,0,0,1,1,0,0,0,0,0,1,1,0,0,0,1],
-    [1,0,0,1,0,0,2,0,0,0,0,1,0,0,0,1],
-    [1,0,0,3,0,0,2,0,0,2,0,3,0,0,0,1],
-    [1,0,0,1,0,0,0,0,0,2,0,1,0,0,0,1],
-    [1,0,0,1,1,0,0,0,0,0,1,1,0,0,0,1],
     [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
-    [1,0,4,0,0,2,0,0,0,0,0,0,2,2,0,1],
-    [1,0,0,0,0,2,0,1,3,1,0,0,0,2,0,1],
-    [1,0,0,0,0,0,0,1,0,1,0,0,0,0,0,1],
+    [1,0,0,4,0,0,0,0,0,0,0,0,4,0,0,1],
+    [1,0,0,0,0,0,0,3,3,0,0,0,0,0,0,1],
+    [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+    [1,0,0,0,0,5,0,0,0,0,6,0,0,0,0,1],
+    [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+    [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+    [1,0,0,0,0,6,0,0,0,0,5,0,0,0,0,1],
+    [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+    [1,0,0,0,0,0,0,3,3,0,0,0,0,0,0,1],
+    [1,0,0,4,0,0,0,0,0,0,0,0,4,0,0,1],
+    [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
     [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
     [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
   ];
 
+  // Open up the top-left corner crate cluster slightly so enemies never get stuck
+  WORLD_MAP[2][3] = 0;
+  WORLD_MAP[3][2] = 0;
+
   const T_SPAWNS = [
-    { x: 2.5, y: 1.8 }, { x: 13.5, y: 1.8 }, { x: 6.5, y: 2.2 },
+    { x: 4.5, y: 1.8 }, { x: 13.5, y: 1.8 }, { x: 6.5, y: 2.2 },
     { x: 10.5, y: 2.2 }, { x: 14.2, y: 4.5 }, { x: 1.8, y: 4.5 }
   ];
-  const CT_SPAWN = { x: 8.5, y: 13.8, angle: -Math.PI / 2 };
+  const CT_SPAWN = { x: 8.5, y: 14.2, angle: -Math.PI / 2 };
+  // Open the spawn double door sightline slightly so player sees mid immediately
+  WORLD_MAP[12][8] = 0;
 
-  // ==================== PROCEDURAL TEXTURES ====================
-  const TEX_SIZE = 64;
+  // ==================== PROCEDURAL HIGH-RES TEXTURES (128x128) ====================
+  const TEX_SIZE = 128;
   function makeTexture(drawFn) {
     const c = document.createElement('canvas');
     c.width = TEX_SIZE;
@@ -223,112 +231,191 @@
     return c;
   }
 
-  const textures = {
-    1: makeTexture(t => { // Detailed Sandstone Dust2 wall with arch trim
-      const g = t.createLinearGradient(0, 0, 0, 64);
-      g.addColorStop(0, '#d8bd8d');
-      g.addColorStop(0.75, '#c4a472');
-      g.addColorStop(1, '#9d7f52');
-      t.fillStyle = g;
-      t.fillRect(0, 0, 64, 64);
-      for (let i = 0; i < 240; i++) {
-        t.fillStyle = Math.random() > 0.5 ? 'rgba(255,244,214,0.18)' : 'rgba(85,62,34,0.16)';
-        t.fillRect(Math.random() * 64, Math.random() * 64, 2, 2);
+  function addGrain(t, count, alphaLight = 0.08, alphaDark = 0.08) {
+    for (let i = 0; i < count; i++) {
+      const x = Math.random() * TEX_SIZE;
+      const y = Math.random() * TEX_SIZE;
+      const s = 1 + Math.random() * 2;
+      t.fillStyle = Math.random() > 0.5
+        ? `rgba(255,244,220,${alphaLight})`
+        : `rgba(45,32,18,${alphaDark})`;
+      t.fillRect(x, y, s, s);
+    }
+  }
+
+  function makeContainerTexture(base, light, dark, label) {
+    return makeTexture(t => {
+      t.fillStyle = base;
+      t.fillRect(0, 0, 128, 128);
+      // Corrugated steel vertical ribs
+      for (let x = 0; x < 128; x += 12) {
+        t.fillStyle = light;
+        t.fillRect(x, 6, 4, 116);
+        t.fillStyle = dark;
+        t.fillRect(x + 6, 6, 4, 116);
       }
-      // Top cornice trim
-      t.fillStyle = '#e5cfa3';
-      t.fillRect(0, 0, 64, 5);
-      t.fillStyle = '#8e7048';
-      t.fillRect(0, 5, 64, 2);
-      // Brick courses
-      t.strokeStyle = 'rgba(102,76,42,0.42)';
-      t.lineWidth = 1.5;
-      for (let y = 16; y < 56; y += 14) {
-        t.beginPath(); t.moveTo(0, y); t.lineTo(64, y); t.stroke();
-        const off = (Math.floor(y / 14)) % 2 === 0 ? 0 : 16;
-        for (let x = off; x < 64; x += 32) {
-          t.beginPath(); t.moveTo(x, y - 14); t.lineTo(x, y); t.stroke();
+      // Heavy steel top/bottom frame beams
+      t.fillStyle = dark;
+      t.fillRect(0, 0, 128, 8);
+      t.fillRect(0, 120, 128, 8);
+      t.strokeStyle = 'rgba(0,0,0,0.42)';
+      t.lineWidth = 4;
+      t.strokeRect(2, 2, 124, 124);
+      // Subtle corner castings
+      t.fillStyle = '#1e293b';
+      t.fillRect(0, 0, 10, 10); t.fillRect(118, 0, 10, 10);
+      t.fillRect(0, 118, 10, 10); t.fillRect(118, 118, 10, 10);
+      // Stencil cargo code
+      t.fillStyle = 'rgba(255,255,255,0.68)';
+      t.font = 'bold 13px monospace';
+      t.textAlign = 'center';
+      t.fillText(label, 64, 34);
+      addGrain(t, 360, 0.05, 0.06);
+    });
+  }
+
+  const textures = {
+    1: makeTexture(t => { // Photoreal-inspired Dust2 sandstone plaster & brick
+      const g = t.createLinearGradient(0, 0, 0, 128);
+      g.addColorStop(0, '#dfc79a');
+      g.addColorStop(0.55, '#cbb07f');
+      g.addColorStop(1, '#9d8054');
+      t.fillStyle = g;
+      t.fillRect(0, 0, 128, 128);
+
+      // Subtle weathered stucco patches
+      for (let i = 0; i < 35; i++) {
+        t.fillStyle = Math.random() > 0.45 ? 'rgba(245,228,195,0.12)' : 'rgba(110,82,46,0.12)';
+        t.beginPath();
+        t.arc(Math.random() * 128, Math.random() * 128, 6 + Math.random() * 18, 0, Math.PI * 2);
+        t.fill();
+      }
+
+      // Top cornice molding with highlight + drop shadow
+      t.fillStyle = '#ead8b4';
+      t.fillRect(0, 0, 128, 8);
+      t.fillStyle = '#f5ead2';
+      t.fillRect(0, 0, 128, 2);
+      t.fillStyle = 'rgba(70,50,28,0.48)';
+      t.fillRect(0, 8, 128, 4);
+
+      // Recessed sandstone brick courses with bevels
+      for (let y = 24; y < 112; y += 22) {
+        t.fillStyle = 'rgba(82,60,34,0.38)';
+        t.fillRect(0, y, 128, 2);
+        t.fillStyle = 'rgba(255,245,220,0.18)';
+        t.fillRect(0, y + 2, 128, 1.5);
+        const off = (Math.floor(y / 22)) % 2 === 0 ? 0 : 24;
+        for (let x = off; x < 128; x += 48) {
+          t.fillStyle = 'rgba(82,60,34,0.34)';
+          t.fillRect(x, y - 22, 2, 22);
+          t.fillStyle = 'rgba(255,245,220,0.12)';
+          t.fillRect(x + 2, y - 22, 1.5, 22);
         }
       }
-      // Bottom dust/ambient occlusion
-      const bg = t.createLinearGradient(0, 48, 0, 64);
-      bg.addColorStop(0, 'rgba(60,44,24,0)');
-      bg.addColorStop(1, 'rgba(52,36,18,0.45)');
+
+      addGrain(t, 900, 0.09, 0.09);
+
+      // Heavy bottom ambient occlusion + desert dust splash
+      const bg = t.createLinearGradient(0, 88, 0, 128);
+      bg.addColorStop(0, 'rgba(60,42,20,0)');
+      bg.addColorStop(0.65, 'rgba(62,44,22,0.28)');
+      bg.addColorStop(1, 'rgba(42,28,12,0.58)');
       t.fillStyle = bg;
-      t.fillRect(0, 48, 64, 16);
+      t.fillRect(0, 88, 128, 40);
     }),
-    2: makeTexture(t => { // Detailed military wooden crate
-      t.fillStyle = '#8e6237';
-      t.fillRect(0, 0, 64, 64);
-      for (let y = 0; y < 64; y += 8) {
-        t.fillStyle = (y / 8) % 2 === 0 ? 'rgba(255,215,165,0.08)' : 'rgba(40,22,8,0.08)';
-        t.fillRect(0, y, 64, 8);
-        t.fillStyle = 'rgba(45,26,10,0.45)';
-        t.fillRect(0, y, 64, 1);
-      }
-      // Outer frame & diagonal brace
-      t.strokeStyle = '#5a391b';
-      t.lineWidth = 5;
-      t.strokeRect(2.5, 2.5, 59, 59);
-      t.lineWidth = 4;
-      t.beginPath(); t.moveTo(5, 5); t.lineTo(59, 59); t.stroke();
-      t.beginPath(); t.moveTo(59, 5); t.lineTo(5, 59); t.stroke();
-      // Corner iron brackets
-      t.fillStyle = '#333638';
-      t.fillRect(0, 0, 7, 7); t.fillRect(57, 0, 7, 7);
-      t.fillRect(0, 57, 7, 7); t.fillRect(57, 57, 7, 7);
-      // Stencil dot mark
-      t.fillStyle = 'rgba(240,220,170,0.35)';
-      t.fillRect(26, 26, 12, 12);
-    }),
-    3: makeTexture(t => { // Detailed Dust2 green double door
-      const g = t.createLinearGradient(0, 0, 64, 0);
-      g.addColorStop(0, '#36523e');
-      g.addColorStop(0.5, '#46694f');
-      g.addColorStop(1, '#314b39');
+    2: makeTexture(t => { // Detailed military wooden supply crate
+      const g = t.createLinearGradient(0, 0, 128, 128);
+      g.addColorStop(0, '#9e7040');
+      g.addColorStop(0.5, '#8a5d32');
+      g.addColorStop(1, '#6f4824');
       t.fillStyle = g;
-      t.fillRect(0, 0, 64, 64);
-      t.strokeStyle = '#1f3325';
-      t.lineWidth = 4;
-      t.strokeRect(2, 2, 60, 60);
-      t.beginPath(); t.moveTo(32, 0); t.lineTo(32, 64); t.stroke();
-      // Recessed panels
-      t.strokeStyle = 'rgba(20,34,24,0.65)';
-      t.lineWidth = 2;
-      t.strokeRect(8, 8, 18, 22); t.strokeRect(38, 8, 18, 22);
-      t.strokeRect(8, 36, 18, 18); t.strokeRect(38, 36, 18, 18);
-      // Brass handles
-      t.fillStyle = '#d4af37';
-      t.fillRect(25, 29, 3, 9);
-      t.fillRect(36, 29, 3, 9);
-      // Metal bottom kickplate
-      t.fillStyle = 'rgba(25,30,28,0.45)';
-      t.fillRect(0, 54, 64, 10);
-    }),
-    4: makeTexture(t => { // Carved sandstone pillar
-      t.fillStyle = '#928168';
-      t.fillRect(0, 0, 64, 64);
-      t.fillStyle = '#6f604b';
-      t.fillRect(0, 0, 10, 64);
-      t.fillRect(54, 0, 10, 64);
-      t.fillStyle = '#b4a286';
-      t.fillRect(10, 0, 44, 10);
-      t.fillRect(10, 52, 44, 12);
-      t.fillStyle = 'rgba(60,48,32,0.35)';
-      for (let x = 18; x < 50; x += 10) {
-        t.fillRect(x, 12, 3, 38);
+      t.fillRect(0, 0, 128, 128);
+
+      // Individual horizontal planks with bevels
+      for (let y = 0; y < 128; y += 16) {
+        t.fillStyle = (y / 16) % 2 === 0 ? 'rgba(255,224,180,0.06)' : 'rgba(30,14,4,0.07)';
+        t.fillRect(0, y, 128, 16);
+        t.fillStyle = 'rgba(35,18,6,0.55)';
+        t.fillRect(0, y, 128, 2);
+        t.fillStyle = 'rgba(255,225,185,0.12)';
+        t.fillRect(0, y + 2, 128, 1);
       }
+
+      // Outer hardwood frame & cross braces
+      t.strokeStyle = '#4e3015';
+      t.lineWidth = 10;
+      t.strokeRect(5, 5, 118, 118);
+      t.strokeStyle = 'rgba(220,175,120,0.22)';
+      t.lineWidth = 2;
+      t.strokeRect(10, 10, 108, 108);
+
+      t.strokeStyle = '#5c391a';
+      t.lineWidth = 9;
+      t.beginPath(); t.moveTo(10, 10); t.lineTo(118, 118); t.stroke();
+      t.beginPath(); t.moveTo(118, 10); t.lineTo(10, 118); t.stroke();
+
+      // Corner riveted steel brackets
+      t.fillStyle = '#2d3134';
+      [[0,0],[112,0],[0,112],[112,112]].forEach(([x,y]) => {
+        t.fillRect(x, y, 16, 16);
+        t.fillStyle = '#737980';
+        t.fillRect(x + 3, y + 3, 3, 3);
+        t.fillRect(x + 10, y + 10, 3, 3);
+        t.fillStyle = '#2d3134';
+      });
+
+      // Military stencil box
+      t.fillStyle = 'rgba(235,215,170,0.28)';
+      t.fillRect(46, 52, 36, 24);
+      t.fillStyle = 'rgba(40,25,10,0.45)';
+      t.font = 'bold 14px monospace';
+      t.textAlign = 'center';
+      t.fillText('A-1', 64, 69);
+
+      addGrain(t, 600, 0.06, 0.08);
+    }),
+    3: makeContainerTexture('#b91c1c', '#dc2626', '#7f1d1d', 'CT-01'), // Red shipping container
+    5: makeContainerTexture('#15803d', '#16a34a', '#14532d', 'CT-02'), // Green shipping container
+    6: makeContainerTexture('#1d4ed8', '#2563eb', '#1e3a8a', 'CT-03'), // Blue shipping container
+    4: makeTexture(t => { // Fluted weathered sandstone pillar
+      const g = t.createLinearGradient(0, 0, 128, 0);
+      g.addColorStop(0, '#6a5b46');
+      g.addColorStop(0.25, '#a8967a');
+      g.addColorStop(0.5, '#c4b193');
+      g.addColorStop(0.78, '#938166');
+      g.addColorStop(1, '#5e503d');
+      t.fillStyle = g;
+      t.fillRect(0, 0, 128, 128);
+
+      // Top capital & bottom base
+      t.fillStyle = '#d3c2a4';
+      t.fillRect(0, 0, 128, 16);
+      t.fillStyle = '#6f5f48';
+      t.fillRect(0, 16, 128, 4);
+      t.fillStyle = '#8b7960';
+      t.fillRect(0, 106, 128, 22);
+
+      // Vertical fluted grooves
+      for (let x = 20; x < 110; x += 18) {
+        t.fillStyle = 'rgba(48,36,22,0.34)';
+        t.fillRect(x, 22, 6, 82);
+        t.fillStyle = 'rgba(255,244,218,0.16)';
+        t.fillRect(x + 6, 22, 3, 82);
+      }
+      addGrain(t, 650, 0.08, 0.08);
     })
   };
 
   // ==================== WEAPONS ====================
   const WEAPON_DEFS = {
-    usp:    { id: 'usp',    name: 'USP .45',    slot: 2, price: 0,    dmg: 26, hsMult: 3.1, fireRate: 0.22, mag: 12, reserve: 48,  spread: 0.018, auto: false, reload: 1.4, color: '#6b7280', sfx: 'pistol' },
+    usp:    { id: 'usp',    name: 'P1911',      slot: 2, price: 0,    dmg: 28, hsMult: 3.1, fireRate: 0.22, mag: 7,  reserve: 49,  spread: 0.016, auto: false, reload: 1.4, color: '#64748b', sfx: 'pistol' },
     deagle: { id: 'deagle', name: 'Desert Eagle', slot: 2, price: 650, dmg: 52, hsMult: 2.6, fireRate: 0.34, mag: 7,  reserve: 35,  spread: 0.016, auto: false, reload: 1.6, color: '#9ca3af', sfx: 'deagle' },
     ak47:   { id: 'ak47',   name: 'AK-47',      slot: 1, price: 2500, dmg: 36, hsMult: 3.5, fireRate: 0.11, mag: 30, reserve: 90,  spread: 0.022, auto: true,  reload: 2.0, color: '#8f5934', sfx: 'ak' },
     m4a1:   { id: 'm4a1',   name: 'M4A1',       slot: 1, price: 3100, dmg: 32, hsMult: 3.2, fireRate: 0.095, mag: 30, reserve: 90, spread: 0.014, auto: true,  reload: 1.9, color: '#3f454f', sfx: 'm4' },
+    m249:   { id: 'm249',   name: 'M249 SAW',   slot: 1, price: 5200, dmg: 34, hsMult: 2.9, fireRate: 0.08,  mag: 100, reserve: 200, spread: 0.024, auto: true, reload: 3.1, color: '#3f4f3d', sfx: 'm249' },
     awp:    { id: 'awp',    name: 'AWP',        slot: 1, price: 4750, dmg: 120, hsMult: 2.5, fireRate: 1.25, mag: 10, reserve: 30, spread: 0.002, auto: false, reload: 2.6, color: '#4c5f3f', sfx: 'awp', scope: true },
-    knife:  { id: 'knife',  name: 'Knife',      slot: 3, price: 0,    dmg: 55, hsMult: 1.5, fireRate: 0.45, mag: 999, reserve: 999, spread: 0.05, auto: false, reload: 0, color: '#cbd5e1', sfx: 'knife', melee: true }
+    knife:  { id: 'knife',  name: '黑海戰斧',   slot: 3, price: 0,    dmg: 120, hsMult: 1.5, fireRate: 0.48, mag: 999, reserve: 999, spread: 0.05, auto: false, reload: 0, color: '#0ea5e9', sfx: 'knife', melee: true }
   };
 
   // ==================== GAME STATE ====================
@@ -338,13 +425,14 @@
 
   const player = {
     x: CT_SPAWN.x, y: CT_SPAWN.y, angle: CT_SPAWN.angle,
-    hp: 100, armor: 0, money: 800,
+    hp: 100, armor: 0, money: 99999,
     weapons: { 1: null, 2: 'usp', 3: 'knife' },
     ammo: {
       usp: { mag: 12, res: 48 },
       deagle: { mag: 7, res: 35 },
       ak47: { mag: 30, res: 90 },
       m4a1: { mag: 30, res: 90 },
+      m249: { mag: 100, res: 200 },
       awp: { mag: 10, res: 30 },
       knife: { mag: 1, res: 1 }
     },
@@ -355,6 +443,7 @@
     recoil: 0,
     flash: 0,
     bob: 0,
+    pitch: 0,
     jumpZ: 0,
     jumpV: 0,
     hurtFlash: 0,
@@ -368,6 +457,9 @@
   let freezeTime = 3;
   let roundEndTimer = 0;
   let roundMessage = '';
+  let medkits = 1;
+  let healTimer = 0;
+  let totalKills = 0;
   let enemies = [];
   let killFeed = [];
   let hitMarker = 0;
@@ -377,24 +469,70 @@
   let roundKills = 0;
   let bannerText = '';
   let bannerTimer = 0;
+  // Valorant-style Agent Abilities (Q: Flash, E: Dash, C: Heal)
+  let abilityQ = 1; // Flashbang / Curveball
+  let abilityECd = 0; // Dash cooldown
+  let abilityC = 1; // Heal orb (E key)
+  let flashScreen = 0;
+  let healFloats = [];
+  let displayHp = 100;
+  let slideTimer = 0;
+  let slideElapsed = 0;
+  let slideCd = 0;
+  let slideDirX = 0;
+  let slideDirY = 0;
+  let airBoostSpd = 0;
+  let crouchZ = 0;
+  let landDip = 0;
+  let screenShake = 0;
+  let awpRecoverLeft = 0;
+  let equipTimer = 0;
+  let swayX = 0;
+  let dustMotes = Array.from({ length: 28 }, () => ({
+    x: Math.random() * RENDER_W,
+    y: Math.random() * RENDER_H,
+    r: 1 + Math.random() * 1.8,
+    vx: 10 + Math.random() * 20,
+    vy: -4 + Math.random() * 10,
+    a: 0.14 + Math.random() * 0.22
+  }));
   let keys = {};
   let mouseDown = false;
   const zBuffer = new Float32Array(RENDER_W);
+  const lowZBuffer = new Float32Array(RENDER_W);
+  const lowTopBuffer = new Float32Array(RENDER_W);
 
   function currentWeapon() {
     const wid = player.weapons[player.slot] || 'knife';
     return WEAPON_DEFS[wid];
   }
 
-  function isWall(x, y) {
+  const CRATE_Z = 34;
+
+  function isWall(x, y, ignoreCrates = false) {
     const mx = Math.floor(x), my = Math.floor(y);
     if (mx < 0 || my < 0 || mx >= MAP_SIZE || my >= MAP_SIZE) return true;
-    return WORLD_MAP[my][mx] > 0;
+    const t = WORLD_MAP[my][mx];
+    if (ignoreCrates && t === 2) return false;
+    return t > 0;
   }
 
-  function canMoveTo(x, y, r = 0.24) {
-    return !isWall(x - r, y - r) && !isWall(x + r, y - r) &&
-           !isWall(x - r, y + r) && !isWall(x + r, y + r);
+  function isOnCrate(x, y, r = 0.18) {
+    const pts = [[x, y], [x - r, y - r], [x + r, y - r], [x - r, y + r], [x + r, y + r]];
+    return pts.some(([px, py]) => {
+      const mx = Math.floor(px), my = Math.floor(py);
+      return mx >= 0 && my >= 0 && mx < MAP_SIZE && my < MAP_SIZE && WORLD_MAP[my][mx] === 2;
+    });
+  }
+
+  function getGroundZ(x, y) {
+    return isOnCrate(x, y) ? CRATE_Z : 0;
+  }
+
+  function canMoveTo(x, y, r = 0.24, jumpZ = 0) {
+    const ignoreCrates = jumpZ >= CRATE_Z - 8;
+    return !isWall(x - r, y - r, ignoreCrates) && !isWall(x + r, y - r, ignoreCrates) &&
+           !isWall(x - r, y + r, ignoreCrates) && !isWall(x + r, y + r, ignoreCrates);
   }
 
   function hasLineOfSight(x1, y1, x2, y2) {
@@ -403,7 +541,11 @@
     const steps = Math.ceil(dist * 10);
     for (let i = 1; i < steps; i++) {
       const t = i / steps;
-      if (isWall(x1 + dx * t, y1 + dy * t)) return false;
+      const mx = Math.floor(x1 + dx * t), my = Math.floor(y1 + dy * t);
+      if (mx < 0 || my < 0 || mx >= MAP_SIZE || my >= MAP_SIZE) return false;
+      const tile = WORLD_MAP[my][mx];
+      // Low crates (tile 2) allow peeking/shooting over them
+      if (tile > 0 && tile !== 2) return false;
     }
     return true;
   }
@@ -436,7 +578,7 @@
 
   function startRound(resetCash = false) {
     if (resetCash) {
-      player.money = 800;
+      player.money = 99999;
       player.weapons = { 1: null, 2: 'usp', 3: 'knife' };
       player.armor = 0;
       ctScore = 0; tScore = 0; roundNum = 1;
@@ -444,6 +586,7 @@
     player.x = CT_SPAWN.x;
     player.y = CT_SPAWN.y;
     player.angle = CT_SPAWN.angle;
+    player.pitch = 0;
     player.hp = 100;
     player.scoped = false;
     player.reloading = 0;
@@ -459,10 +602,23 @@
     freezeTime = 2.5;
     roundEndTimer = 0;
     roundMessage = '';
+    medkits = 1;
+    healTimer = 0;
     particles = [];
     roundKills = 0;
     bannerText = '';
     bannerTimer = 0;
+    abilityQ = 1;
+    abilityECd = 0;
+    abilityC = 1;
+    flashScreen = 0;
+    healFloats = [];
+    displayHp = 100;
+    slideTimer = 0;
+    slideElapsed = 0;
+    slideCd = 0;
+    airBoostSpd = 0;
+    crouchZ = 0;
     spawnEnemies();
     sfx.roundStart();
   }
@@ -480,6 +636,7 @@
       { key: 'deagle', label: '[2] Desert Eagle', price: 650, owned: player.weapons[2] === 'deagle' },
       { key: 'ak47', label: '[1] AK-47', price: 2500, owned: player.weapons[1] === 'ak47' },
       { key: 'm4a1', label: '[1] M4A1', price: 3100, owned: player.weapons[1] === 'm4a1' },
+      { key: 'm249', label: '[1] M249 輕機槍 (100發)', price: 5200, owned: player.weapons[1] === 'm249' },
       { key: 'awp', label: '[1] AWP 狙擊槍', price: 4750, owned: player.weapons[1] === 'awp' },
       { key: 'ammo', label: 'Full Ammo (補滿彈藥)', price: 200, owned: false }
     ];
@@ -502,6 +659,7 @@
         } else {
           const def = WEAPON_DEFS[item.key];
           player.weapons[def.slot] = item.key;
+          if (def.slot === 1) player.weapons[2] = null; // Remove pistol once primary weapon is owned
           player.ammo[item.key].mag = def.mag;
           player.ammo[item.key].res = def.reserve;
           player.slot = def.slot;
@@ -524,7 +682,7 @@
     } else {
       buyMenuEl.classList.add('hidden');
       if (gameStarted && document.pointerLockElement !== canvas) {
-        canvas.requestPointerLock();
+        try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (_) {}
       }
     }
   }
@@ -546,12 +704,21 @@
     player.fireCd = w.fireRate;
     player.flash = w.melee ? 0 : 0.06;
     player.recoil = Math.min(1, player.recoil + (w.id === 'awp' ? 0.9 : w.id === 'ak47' ? 0.36 : 0.22));
+    // Heavy camera recoil kick (all guns auto-recover 70% back to 30% of kick; AWP adds medium screen shake)
+    if (!w.melee) {
+      const kick = w.id === 'awp' ? 224 : w.id === 'deagle' ? 80 : w.id === 'ak47' ? 36 : w.id === 'm4a1' ? 21 : 28;
+      const prevPitch = player.pitch;
+      player.pitch = Math.min(220, player.pitch + kick);
+      const actualKick = player.pitch - prevPitch;
+      awpRecoverLeft += actualKick * 0.7;
+      if (w.id === 'awp') screenShake = 14;
+    }
     sfx[w.sfx]();
 
     // Hitscan check against alive enemies
     const spread = (player.scoped ? 0.0005 : w.spread) + (player.moving ? 0.025 : 0) + player.recoil * 0.02;
     const aimOffset = (Math.random() - 0.5) * spread;
-    const maxDist = w.melee ? 1.65 : 22;
+    const maxDist = w.melee ? 2.6 : 22;
 
     let bestEnemy = null;
     let bestDist = maxDist;
@@ -600,8 +767,9 @@
         bestEnemy.alive = false;
         bestEnemy.deadTimer = 2.0;
         roundKills++;
+        totalKills++;
         const reward = isHS ? 450 : 300;
-        player.money = Math.min(16000, player.money + reward);
+        player.money = Math.min(99999, player.money + reward);
         addKillFeed(`CT [${w.name}]${isHS ? ' (HS)' : ''} T#${bestEnemy.id}`, isHS);
         if (isHS) { bannerText = 'HEADSHOT!'; bannerTimer = 1.1; }
         else if (roundKills === 2) { bannerText = 'DOUBLE KILL!'; bannerTimer = 1.2; }
@@ -644,21 +812,21 @@
     if (aliveT === 0) {
       ctScore++;
       roundNum++;
-      player.money = Math.min(16000, player.money + 3250);
+      player.money = Math.min(99999, player.money + 3250);
       roundMessage = 'COUNTER-TERRORISTS WIN';
       roundEndTimer = 3.2;
       sfx.roundWin();
     } else if (player.hp <= 0) {
       tScore++;
       roundNum++;
-      player.money = Math.min(16000, player.money + 1400);
+      player.money = Math.min(99999, player.money + 1400);
       roundMessage = 'TERRORISTS WIN';
       roundEndTimer = 3.2;
       sfx.roundLose();
     } else if (roundTime <= 0) {
       tScore++;
       roundNum++;
-      player.money = Math.min(16000, player.money + 1400);
+      player.money = Math.min(99999, player.money + 1400);
       roundMessage = 'TIME EXPIRED - T WIN';
       roundEndTimer = 3.2;
       sfx.roundLose();
@@ -678,12 +846,49 @@
       if (roundTime <= 0) checkRoundEnd();
     }
 
+    // PUBG First Aid Kit healing (H key)
+    if (healTimer > 0) {
+      healTimer -= dt;
+      if (healTimer <= 0) {
+        player.hp = Math.min(100, Math.max(player.hp, 75));
+        medkits = Math.max(0, medkits - 1);
+        bannerText = 'HEALED!';
+        bannerTimer = 0.9;
+        sfx.buy();
+      }
+    }
+
     // Decay timers
     if (player.fireCd > 0) player.fireCd = Math.max(0, player.fireCd - dt);
     if (player.flash > 0) player.flash = Math.max(0, player.flash - dt);
     if (player.hurtFlash > 0) player.hurtFlash = Math.max(0, player.hurtFlash - dt);
     if (hitMarker > 0) hitMarker = Math.max(0, hitMarker - dt);
     if (bannerTimer > 0) bannerTimer = Math.max(0, bannerTimer - dt);
+    if (abilityECd > 0) abilityECd = Math.max(0, abilityECd - dt);
+    if (flashScreen > 0) flashScreen = Math.max(0, flashScreen - dt);
+    if (equipTimer > 0) equipTimer = Math.max(0, equipTimer - dt);
+    // Smoothly roll displayed HP up toward actual HP (instant drop on damage)
+    if (displayHp < player.hp) displayHp = Math.min(player.hp, displayHp + Math.max(40, (player.hp - displayHp) * 6) * dt);
+    else displayHp = player.hp;
+    for (let i = healFloats.length - 1; i >= 0; i--) {
+      const f = healFloats[i];
+      f.life -= dt;
+      f.y -= f.vy * dt;
+      if (f.life <= 0) healFloats.splice(i, 1);
+    }
+    swayX += (0 - swayX) * Math.min(1, dt * 10);
+    landDip += (0 - landDip) * Math.min(1, dt * 12);
+    if (screenShake > 0) screenShake = Math.max(0, screenShake - dt * 32);
+    if (awpRecoverLeft > 0) {
+      const step = Math.min(awpRecoverLeft, dt * 135);
+      player.pitch = Math.max(-420, player.pitch - step);
+      awpRecoverLeft -= step;
+    }
+    // Gentle sunlit desert dust motes
+    for (const m of dustMotes) {
+      m.x = (m.x + m.vx * dt) % RENDER_W;
+      m.y = (m.y + m.vy * dt + RENDER_H) % RENDER_H;
+    }
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
       p.life -= dt;
@@ -707,37 +912,64 @@
       }
     }
 
-    // Movement
-    let fx = 0, fy = 0;
-    if (player.hp > 0 && freezeTime <= 0) {
-      const cos = Math.cos(player.angle), sin = Math.sin(player.angle);
-      if (keys['KeyW']) { fx += cos; fy += sin; }
-      if (keys['KeyS']) { fx -= cos; fy -= sin; }
-      if (keys['KeyA']) { fx += sin; fy -= cos; }
-      if (keys['KeyD']) { fx -= sin; fy += cos; }
-    }
-    const len = Math.hypot(fx, fy);
-    player.moving = len > 0.01;
-    if (player.moving) {
-      const w = currentWeapon();
-      const speed = (keys['ShiftLeft'] || keys['ShiftRight'] ? 2.1 : 3.9) * (w.melee ? 1.18 : 1) * (player.scoped ? 0.55 : 1);
-      const nx = player.x + (fx / len) * speed * dt;
-      const ny = player.y + (fy / len) * speed * dt;
-      if (canMoveTo(nx, player.y)) player.x = nx;
-      if (canMoveTo(player.x, ny)) player.y = ny;
-      player.bob += dt * (keys['ShiftLeft'] ? 6 : 11);
-      player.stepTimer -= dt;
-      if (player.stepTimer <= 0 && !keys['ShiftLeft']) {
-        sfx.step();
-        player.stepTimer = 0.36;
+    // Movement (normal run, C slide with decaying boost, or mid-air slide boost)
+    if (slideCd > 0) slideCd = Math.max(0, slideCd - dt);
+    if (slideTimer > 0) {
+      slideTimer = Math.max(0, slideTimer - dt);
+      slideElapsed += dt;
+      // Slightly faster initial slide decaying smoothly down to normal run speed (3.9)
+      const slideSpd = 3.9 + 4.5 * (slideTimer / 0.75);
+      airBoostSpd = slideSpd;
+      const nx = player.x + slideDirX * slideSpd * dt;
+      const ny = player.y + slideDirY * slideSpd * dt;
+      if (canMoveTo(nx, player.y, 0.24, player.jumpZ)) player.x = nx;
+      if (canMoveTo(player.x, ny, 0.24, player.jumpZ)) player.y = ny;
+      crouchZ += (-34 - crouchZ) * Math.min(1, dt * 16);
+      player.moving = true;
+    } else {
+      crouchZ += (0 - crouchZ) * Math.min(1, dt * 12);
+      let fx = 0, fy = 0;
+      if (player.hp > 0 && freezeTime <= 0) {
+        const cos = Math.cos(player.angle), sin = Math.sin(player.angle);
+        if (keys['KeyW']) { fx += cos; fy += sin; }
+        if (keys['KeyS']) { fx -= cos; fy -= sin; }
+        if (keys['KeyA']) { fx += sin; fy -= cos; }
+        if (keys['KeyD']) { fx -= sin; fy += cos; }
+      }
+      const len = Math.hypot(fx, fy);
+      player.moving = len > 0.01;
+      if (player.moving) {
+        const w = currentWeapon();
+        const baseSpeed = 3.9 * (w.melee ? 1.18 : 1) * (player.scoped ? 0.55 : 1);
+        // Preserve slide speed boost in mid-air until landing
+        const speed = (player.jumpZ > getGroundZ(player.x, player.y) + 0.5 && airBoostSpd > baseSpeed) ? airBoostSpd : baseSpeed;
+        const nx = player.x + (fx / len) * speed * dt;
+        const ny = player.y + (fy / len) * speed * dt;
+        if (canMoveTo(nx, player.y, 0.24, player.jumpZ)) player.x = nx;
+        if (canMoveTo(player.x, ny, 0.24, player.jumpZ)) player.y = ny;
+        player.bob += dt * 11;
+        player.stepTimer -= dt;
+        if (player.stepTimer <= 0 && player.jumpZ <= getGroundZ(player.x, player.y) + 0.5) {
+          sfx.step();
+          player.stepTimer = 0.36;
+        }
       }
     }
 
-    // Jump visual
-    if (player.jumpZ > 0 || player.jumpV !== 0) {
+    // Jump & gravity physics with solid crate top collision
+    const groundZ = getGroundZ(player.x, player.y);
+    if (player.jumpZ > groundZ || player.jumpV !== 0) {
       player.jumpZ += player.jumpV * dt;
       player.jumpV -= 420 * dt;
-      if (player.jumpZ <= 0) { player.jumpZ = 0; player.jumpV = 0; }
+      if (player.jumpZ <= groundZ) {
+        if (player.jumpV < -120) {
+          landDip = Math.min(16, Math.abs(player.jumpV) * 0.045);
+          sfx.step();
+        }
+        player.jumpZ = groundZ;
+        player.jumpV = 0;
+        airBoostSpd = 0;
+      }
     }
 
     // Auto fire
@@ -754,6 +986,7 @@
         }
         if (e.hitFlash > 0) e.hitFlash -= dt;
         if (e.muzzleFlash > 0) e.muzzleFlash -= dt;
+        if (e.stunTimer > 0) { e.stunTimer -= dt; continue; }
         const dx = player.x - e.x, dy = player.y - e.y;
         const dist = Math.hypot(dx, dy);
         const canSee = player.hp > 0 && dist < 11.5 && hasLineOfSight(e.x, e.y, player.x, player.y);
@@ -815,46 +1048,117 @@
 
   // ==================== RENDERER ====================
   function render() {
-    const horizon = RENDER_H / 2 + player.jumpZ;
+    // Free vertical look (pitch) + keep character jump/slide purely vertical via jumpShift / dist
+    const shakeY = screenShake > 0 ? (Math.random() - 0.5) * screenShake * 1.4 : 0;
+    const horizon = RENDER_H / 2 + player.pitch - landDip + shakeY;
+    const jumpShift = (player.jumpZ + crouchZ) * (player.scoped ? 6.5 : 4.2);
 
-    // Sky (bright Dust2 desert blue with warm sun & distant skyline)
+    // Sky (rich golden-hour Dust2 desert sky with animated elements)
+    const nowSec = performance.now() * 0.001;
     const skyGrad = ctx.createLinearGradient(0, 0, 0, horizon);
-    skyGrad.addColorStop(0, '#3a6ea5');
-    skyGrad.addColorStop(0.55, '#8bb5d6');
-    skyGrad.addColorStop(1, '#e8d7b9');
+    skyGrad.addColorStop(0, '#2a588a');
+    skyGrad.addColorStop(0.45, '#5b92c2');
+    skyGrad.addColorStop(0.78, '#b9cce0');
+    skyGrad.addColorStop(1, '#ecd6b0');
     ctx.fillStyle = skyGrad;
     ctx.fillRect(0, 0, RENDER_W, horizon);
 
-    // Subtle parallax sun & soft desert clouds
     const skyOff = ((-player.angle * 320) % RENDER_W + RENDER_W) % RENDER_W;
+
+    // High-altitude jet contrail
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255, 252, 245, 0.24)';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    const trailX = (skyOff * 0.35 + 140) % (RENDER_W + 300) - 150;
+    ctx.moveTo(trailX, horizon * 0.14);
+    ctx.lineTo(trailX + 340, horizon * 0.29);
+    ctx.stroke();
+    ctx.restore();
+
+    // Glowing desert sun disc + warm atmospheric halo
     const sunX = (skyOff + 260) % RENDER_W;
-    const sunGlow = ctx.createRadialGradient(sunX, horizon * 0.34, 8, sunX, horizon * 0.34, 150);
-    sunGlow.addColorStop(0, 'rgba(255, 250, 220, 0.95)');
-    sunGlow.addColorStop(0.25, 'rgba(255, 235, 175, 0.45)');
-    sunGlow.addColorStop(1, 'rgba(255, 220, 150, 0)');
+    const sunY = horizon * 0.34;
+    const sunGlow = ctx.createRadialGradient(sunX, sunY, 10, sunX, sunY, 180);
+    sunGlow.addColorStop(0, 'rgba(255, 252, 232, 0.98)');
+    sunGlow.addColorStop(0.14, 'rgba(255, 240, 190, 0.72)');
+    sunGlow.addColorStop(0.4, 'rgba(255, 220, 150, 0.24)');
+    sunGlow.addColorStop(1, 'rgba(255, 210, 130, 0)');
     ctx.fillStyle = sunGlow;
     ctx.fillRect(0, 0, RENDER_W, horizon);
 
-    ctx.fillStyle = 'rgba(255, 250, 240, 0.28)';
-    for (let i = 0; i < 4; i++) {
-      const cx = (skyOff + i * 340) % (RENDER_W + 220) - 110;
+    // Multi-layered drifting clouds with sunlit tops
+    for (let i = 0; i < 6; i++) {
+      const drift = nowSec * (6 + (i % 3) * 3.5);
+      const cx = ((skyOff * (0.45 + (i % 2) * 0.2) + i * 245 + drift) % (RENDER_W + 260)) - 130;
+      const cy = horizon * (0.16 + (i % 3) * 0.13);
+      const rw = 65 + (i % 3) * 28;
+      const rh = 16 + (i % 2) * 7;
+      // Soft cloud underside shadow
+      ctx.fillStyle = 'rgba(130, 148, 172, 0.22)';
       ctx.beginPath();
-      ctx.ellipse(cx, horizon * (0.25 + (i % 2) * 0.14), 95, 20, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx, cy + 5, rw, rh * 0.85, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Sunlit cloud puffs
+      ctx.fillStyle = 'rgba(255, 250, 240, 0.42)';
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, rw * 0.92, rh, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx - rw * 0.35, cy + 2, rw * 0.48, rh * 0.75, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx + rw * 0.36, cy + 3, rw * 0.45, rh * 0.7, 0, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // Distant Dust2 skyline silhouette (parallax)
-    ctx.fillStyle = 'rgba(138, 114, 82, 0.38)';
+    // Distant soaring birds (gentle wing flap)
+    ctx.strokeStyle = 'rgba(42, 48, 58, 0.55)';
+    ctx.lineWidth = 1.6;
+    for (let i = 0; i < 4; i++) {
+      const bx = ((skyOff * 0.55 + i * 190 + nowSec * (18 + i * 2)) % (RENDER_W + 120)) - 60;
+      const by = horizon * (0.24 + (i % 2) * 0.1) + Math.sin(nowSec * 2.2 + i) * 6;
+      const flap = Math.sin(nowSec * 6.5 + i * 1.4) * 3.5;
+      ctx.beginPath();
+      ctx.moveTo(bx - 7, by + flap);
+      ctx.quadraticCurveTo(bx - 3, by - 4, bx, by);
+      ctx.quadraticCurveTo(bx + 3, by - 4, bx + 7, by + flap);
+      ctx.stroke();
+    }
+
+    // Far desert mesa / dune ridge silhouette
+    ctx.fillStyle = 'rgba(176, 152, 122, 0.36)';
+    ctx.beginPath();
+    ctx.moveTo(0, horizon);
+    for (let x = 0; x <= RENDER_W; x += 32) {
+      const ang = (x - skyOff * 0.4) * 0.008;
+      const h = 24 + Math.sin(ang) * 14 + Math.cos(ang * 2.3) * 8;
+      ctx.lineTo(x, horizon - h);
+    }
+    ctx.lineTo(RENDER_W, horizon);
+    ctx.closePath();
+    ctx.fill();
+
+    // Closer Dust2 skyline silhouette (tall parallax buildings, domes, windows & antennas)
     for (let i = 0; i < 9; i++) {
       const bx = ((skyOff * 0.65 + i * 165) % (RENDER_W + 180)) - 90;
-      const bw = 54 + (i % 3) * 28;
-      const bh = 28 + (i % 4) * 18;
+      const bw = 58 + (i % 3) * 32;
+      const bh = 88 + (i % 4) * 44; // Much taller skyline silhouettes
+      ctx.fillStyle = 'rgba(116, 94, 68, 0.56)';
       ctx.fillRect(bx, horizon - bh, bw, bh);
+      // Subtle lit window rows
+      ctx.fillStyle = 'rgba(255, 232, 180, 0.24)';
+      for (let wy = horizon - bh + 14; wy < horizon - 14; wy += 16) {
+        for (let wx = bx + 10; wx < bx + bw - 12; wx += 14) {
+          if ((wx + wy + i) % 3 !== 0) ctx.fillRect(wx, wy, 5, 7);
+        }
+      }
+      ctx.fillStyle = 'rgba(116, 94, 68, 0.56)';
       if (i % 3 === 0) {
-        // Minaret dome silhouette
+        // Tall minaret dome silhouette
         ctx.beginPath();
-        ctx.arc(bx + bw / 2, horizon - bh, 14, Math.PI, 0);
+        ctx.arc(bx + bw / 2, horizon - bh, 18, Math.PI, 0);
         ctx.fill();
+        ctx.fillRect(bx + bw / 2 - 1.5, horizon - bh - 34, 3, 18);
+      } else if (i % 2 === 1) {
+        // Rooftop antenna mast
+        ctx.fillRect(bx + 14, horizon - bh - 26, 2, 26);
       }
     }
 
@@ -866,12 +1170,13 @@
     ctx.fillStyle = flrGrad;
     ctx.fillRect(0, horizon, RENDER_W, RENDER_H - horizon);
 
-    // Raycast walls (DDA)
-    const fov = player.scoped ? 0.42 : 1.12;
+    // Raycast walls (DDA) with dynamic FOV boost during slide / air-slide momentum
+    const speedBoost = (slideTimer > 0 || (player.jumpZ > getGroundZ(player.x, player.y) + 0.5 && airBoostSpd > 4.2)) ? 0.14 : 0;
+    const fov = player.scoped ? 0.42 : (1.12 + speedBoost);
     const dirX = Math.cos(player.angle), dirY = Math.sin(player.angle);
     const planeX = -dirY * Math.tan(fov / 2), planeY = dirX * Math.tan(fov / 2);
 
-    for (let x = 0; x < RENDER_W; x += 2) {
+    for (let x = 0; x < RENDER_W; x += 1) {
       const camX = (2 * x) / RENDER_W - 1;
       const rayDirX = dirX + planeX * camX;
       const rayDirY = dirY + planeY * camX;
@@ -887,32 +1192,98 @@
       else { stepY = 1; sideDistY = (mapY + 1.0 - player.y) * deltaY; }
 
       let hit = 0, side = 0;
+      let lowHit = 0, lowSide = 0, lowDist = 0, lowBackDist = 0, lowMapX = 0, lowMapY = 0;
       for (let i = 0; i < 40 && !hit; i++) {
         if (sideDistX < sideDistY) { sideDistX += deltaX; mapX += stepX; side = 0; }
         else { sideDistY += deltaY; mapY += stepY; side = 1; }
         if (mapX < 0 || mapY < 0 || mapX >= MAP_SIZE || mapY >= MAP_SIZE) { hit = 1; break; }
-        if (WORLD_MAP[mapY][mapX] > 0) hit = WORLD_MAP[mapY][mapX];
+        const tile = WORLD_MAP[mapY][mapX];
+        if (lowHit && !lowBackDist && tile !== 2) {
+          // Exact distance where the ray exits the entire low crate cluster (seamless 3D top face!)
+          lowBackDist = Math.max(lowDist + 0.01, side === 0 ? sideDistX - deltaX : sideDistY - deltaY);
+        }
+        if (tile === 2) {
+          if (!lowHit) {
+            lowHit = tile;
+            lowSide = side;
+            lowDist = Math.max(0.05, side === 0 ? sideDistX - deltaX : sideDistY - deltaY);
+            lowMapX = mapX; lowMapY = mapY;
+          }
+        } else if (tile > 0) {
+          hit = tile;
+        }
       }
 
       const perpDist = Math.max(0.05, side === 0 ? sideDistX - deltaX : sideDistY - deltaY);
       zBuffer[x] = perpDist;
-      zBuffer[x + 1] = perpDist;
+      lowZBuffer[x] = 9999;
+      lowTopBuffer[x] = RENDER_H;
 
       const lineH = Math.floor(RENDER_H / perpDist * (player.scoped ? 1.55 : 1));
-      const drawStart = Math.floor(horizon - lineH / 2);
+      const drawStart = Math.floor(horizon - lineH / 2 + jumpShift / perpDist);
 
       let wallX = side === 0 ? player.y + perpDist * rayDirY : player.x + perpDist * rayDirX;
       wallX -= Math.floor(wallX);
       const texX = Math.min(TEX_SIZE - 1, Math.floor(wallX * TEX_SIZE));
       const tex = textures[hit] || textures[1];
 
-      ctx.drawImage(tex, texX, 0, 1, TEX_SIZE, x, drawStart, 2, lineH);
+      ctx.drawImage(tex, texX, 0, 1, TEX_SIZE, x, drawStart, 1, lineH);
 
-      // Subtle directional shading & distance fog
-      const shade = Math.min(0.68, (side === 1 ? 0.16 : 0) + perpDist * 0.032);
-      if (shade > 0.02) {
-        ctx.fillStyle = `rgba(32, 24, 14, ${shade.toFixed(2)})`;
-        ctx.fillRect(x, drawStart, 2, lineH);
+      // Directional sunlight & cool shadow side + warm atmospheric fog
+      if (side === 1) {
+        ctx.fillStyle = 'rgba(28, 34, 48, 0.22)';
+        ctx.fillRect(x, drawStart, 1, lineH);
+      }
+      const fog = Math.min(0.62, perpDist * 0.036);
+      if (fog > 0.02) {
+        ctx.fillStyle = `rgba(218, 194, 152, ${fog.toFixed(2)})`;
+        ctx.fillRect(x, drawStart, 1, lineH);
+      }
+
+      // Draw solid 3D waist-high wooden crate with ALWAYS-visible sealed top lid & crisp aspect ratio
+      if (lowHit) {
+        const scale = player.scoped ? 1.55 : 1;
+        const lLineH = Math.floor(RENDER_H / lowDist * scale);
+        const backD = lowBackDist || (lowDist + 0.9);
+        const bLineH = Math.floor(RENDER_H / backD * scale);
+        // Crate top sits at waist height (0.24 below eye level 0.50), bottom at 0.50 below eye level
+        const lBottom = Math.floor(horizon + lLineH * 0.5 + jumpShift / lowDist);
+        const lStart = Math.floor(horizon + lLineH * 0.24 + jumpShift / lowDist);
+        const lBackTop = Math.floor(horizon + bLineH * 0.24 + jumpShift / backD);
+        const halfH = Math.max(1, lBottom - lStart);
+        const lidTop = Math.min(lStart, lBackTop);
+        const lidH = Math.max(1, lStart - lidTop);
+
+        lowZBuffer[x] = lowDist;
+        lowTopBuffer[x] = lidTop;
+
+        // Draw front face & matching top lid using the exact same crate texture (textures[2])
+        let lWallX = lowSide === 0 ? player.y + lowDist * rayDirY : player.x + lowDist * rayDirX;
+        lWallX -= Math.floor(lWallX);
+        const lTexX = Math.min(TEX_SIZE - 1, Math.floor(lWallX * TEX_SIZE));
+
+        // Sealed 3D wooden top lid with the same crate texture + subtle sunlit tint
+        if (lidTop < lStart) {
+          ctx.drawImage(textures[2], lTexX, 0, 1, TEX_SIZE, x, lidTop, 1, lidH);
+          ctx.fillStyle = 'rgba(255, 240, 210, 0.14)';
+          ctx.fillRect(x, lidTop, 1, lidH);
+          // Crisp dark back edge & sunlit front edge bevel
+          ctx.fillStyle = 'rgba(42, 24, 10, 0.78)';
+          ctx.fillRect(x, lidTop, 1, 2);
+          ctx.fillStyle = 'rgba(255, 244, 214, 0.48)';
+          ctx.fillRect(x, lStart - 1, 1, 2);
+        }
+
+        ctx.drawImage(textures[2], lTexX, 0, 1, TEX_SIZE, x, lStart, 1, halfH);
+        if (lowSide === 1) {
+          ctx.fillStyle = 'rgba(28, 34, 48, 0.22)';
+          ctx.fillRect(x, lStart, 1, halfH);
+        }
+        const lFog = Math.min(0.62, lowDist * 0.036);
+        if (lFog > 0.02) {
+          ctx.fillStyle = `rgba(218, 194, 152, ${lFog.toFixed(2)})`;
+          ctx.fillRect(x, lStart, 1, halfH);
+        }
       }
     }
 
@@ -933,14 +1304,29 @@
       const screenX = Math.floor((RENDER_W / 2) * (1 + tx / ty));
       const spriteH = Math.abs(Math.floor(RENDER_H / ty * (player.scoped ? 1.55 : 1)));
       const spriteW = spriteH * 0.56;
-      const top = Math.floor(horizon - spriteH * 0.45);
+      const top = Math.floor(horizon - spriteH * 0.45 + jumpShift / ty);
       const left = Math.floor(screenX - spriteW / 2);
 
-      // Occlusion check at center
-      const checkX = Math.max(0, Math.min(RENDER_W - 1, screenX));
-      if (ty >= zBuffer[checkX]) continue;
+      // Compute visible horizontal range against zBuffer to prevent corner flickering
+      const drawLeft = Math.max(0, left);
+      const drawRight = Math.min(RENDER_W - 1, Math.floor(left + spriteW));
+      let visLeft = -1, visRight = -1;
+      for (let col = drawLeft; col <= drawRight; col++) {
+        if (ty < zBuffer[col]) {
+          if (visLeft === -1) visLeft = col;
+          visRight = col;
+        }
+      }
+      if (visLeft === -1) continue;
+
+      // Occlude lower half of enemy behind solid low cover crates
+      const midCol = Math.max(visLeft, Math.min(visRight, screenX));
+      const clipBottom = (ty > lowZBuffer[midCol]) ? lowTopBuffer[midCol] : RENDER_H;
 
       ctx.save();
+      ctx.beginPath();
+      ctx.rect(visLeft, 0, visRight - visLeft + 1, Math.max(0, clipBottom));
+      ctx.clip();
       if (!e.alive) {
         ctx.globalAlpha = Math.max(0, e.deadTimer / 2);
         // Fallen silhouette
@@ -950,55 +1336,122 @@
         continue;
       }
 
-      // Soft ground contact shadow under enemy feet
-      ctx.fillStyle = 'rgba(20, 14, 8, 0.38)';
+      // Compute solid 3D stride bob & directional ground shadow
+      const walkPhase = performance.now() * 0.008 + e.id * 1.7;
+      const walkSwing = Math.sin(walkPhase) * spriteH * 0.042;
+      const bodyBob = Math.abs(Math.cos(walkPhase)) * spriteH * 0.025;
+      const drawTop = top - bodyBob;
+
+      // Grounded 3D ambient shadow beneath feet
+      const shGrad = ctx.createRadialGradient(
+        screenX, top + spriteH * 0.94, spriteW * 0.05,
+        screenX, top + spriteH * 0.94, spriteW * 0.48
+      );
+      shGrad.addColorStop(0, 'rgba(18, 12, 6, 0.58)');
+      shGrad.addColorStop(1, 'rgba(18, 12, 6, 0)');
+      ctx.fillStyle = shGrad;
       ctx.beginPath();
-      ctx.ellipse(screenX, top + spriteH * 0.94, spriteW * 0.42, spriteH * 0.06, 0, 0, Math.PI * 2);
+      ctx.ellipse(screenX, top + spriteH * 0.94, spriteW * 0.48, spriteH * 0.085, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Draw detailed Terrorist (T) sprite
+      // Solid 3D shaded Terrorist (T) entity (cylindrical lighting + body bob)
       const hitRed = e.hitFlash > 0;
-      // Boots
-      ctx.fillStyle = hitRed ? '#aa2222' : '#1f1b18';
-      ctx.fillRect(screenX - spriteW * 0.29, top + spriteH * 0.87, spriteW * 0.22, spriteH * 0.09);
-      ctx.fillRect(screenX + spriteW * 0.07, top + spriteH * 0.87, spriteW * 0.22, spriteH * 0.09);
-      // Cargo legs
-      ctx.fillStyle = hitRed ? '#ff4444' : '#4f4a3c';
-      ctx.fillRect(screenX - spriteW * 0.27, top + spriteH * 0.56, spriteW * 0.21, spriteH * 0.33);
-      ctx.fillRect(screenX + spriteW * 0.06, top + spriteH * 0.56, spriteW * 0.21, spriteH * 0.33);
-      // Shoulders / Arms
-      ctx.fillStyle = hitRed ? '#ff5555' : '#5e462f';
-      ctx.fillRect(screenX - spriteW * 0.42, top + spriteH * 0.26, spriteW * 0.84, spriteH * 0.16);
-      // Torso (olive tactical vest)
-      ctx.fillStyle = hitRed ? '#ff6666' : '#735638';
-      ctx.fillRect(screenX - spriteW * 0.31, top + spriteH * 0.24, spriteW * 0.62, spriteH * 0.35);
-      // Tactical vest pouches
-      ctx.fillStyle = hitRed ? '#dd4444' : '#3e3a32';
-      ctx.fillRect(screenX - spriteW * 0.24, top + spriteH * 0.38, spriteW * 0.14, spriteH * 0.12);
-      ctx.fillRect(screenX + spriteW * 0.1, top + spriteH * 0.38, spriteW * 0.14, spriteH * 0.12);
+      // Combat boots (animated stride)
+      ctx.fillStyle = hitRed ? '#aa2222' : '#18181b';
+      ctx.fillRect(screenX - spriteW * 0.29, drawTop + spriteH * 0.86 + walkSwing, spriteW * 0.22, spriteH * 0.1);
+      ctx.fillRect(screenX + spriteW * 0.07, drawTop + spriteH * 0.86 - walkSwing, spriteW * 0.22, spriteH * 0.1);
+      // Cylindrical shaded legs + tactical knee pads
+      const legGrad = ctx.createLinearGradient(screenX - spriteW * 0.28, 0, screenX + spriteW * 0.28, 0);
+      legGrad.addColorStop(0, hitRed ? '#cc2222' : '#2e2b22');
+      legGrad.addColorStop(0.45, hitRed ? '#ff5555' : '#5e5948');
+      legGrad.addColorStop(1, hitRed ? '#991b1b' : '#29261d');
+      ctx.fillStyle = legGrad;
+      ctx.fillRect(screenX - spriteW * 0.27, drawTop + spriteH * 0.56, spriteW * 0.21, spriteH * 0.32 + walkSwing * 0.6);
+      ctx.fillRect(screenX + spriteW * 0.06, drawTop + spriteH * 0.56, spriteW * 0.21, spriteH * 0.32 - walkSwing * 0.6);
+      ctx.fillStyle = hitRed ? '#cc3333' : '#27272a';
+      ctx.fillRect(screenX - spriteW * 0.26, drawTop + spriteH * 0.71, spriteW * 0.19, spriteH * 0.07);
+      ctx.fillRect(screenX + spriteW * 0.07, drawTop + spriteH * 0.71, spriteW * 0.19, spriteH * 0.07);
+      // Volumetric shoulders / arms + armor pads
+      ctx.fillStyle = hitRed ? '#ff5555' : '#4a3724';
+      ctx.fillRect(screenX - spriteW * 0.44, drawTop + spriteH * 0.26, spriteW * 0.88, spriteH * 0.17);
+      ctx.fillStyle = hitRed ? '#dd4444' : '#27272a';
+      ctx.fillRect(screenX - spriteW * 0.43, drawTop + spriteH * 0.24, spriteW * 0.15, spriteH * 0.11);
+      ctx.fillRect(screenX + spriteW * 0.28, drawTop + spriteH * 0.24, spriteW * 0.15, spriteH * 0.11);
+      // 3D cylindrical shaded torso & plate carrier
+      const torsoGrad = ctx.createLinearGradient(screenX - spriteW * 0.32, 0, screenX + spriteW * 0.32, 0);
+      torsoGrad.addColorStop(0, hitRed ? '#b91c1c' : '#473422');
+      torsoGrad.addColorStop(0.38, hitRed ? '#ff6666' : '#856544');
+      torsoGrad.addColorStop(1, hitRed ? '#7f1d1d' : '#3a2a1b');
+      ctx.fillStyle = torsoGrad;
+      ctx.fillRect(screenX - spriteW * 0.31, drawTop + spriteH * 0.24, spriteW * 0.62, spriteH * 0.35);
+      // Crisp body contour outline for solid physical presence
+      ctx.strokeStyle = 'rgba(15, 12, 10, 0.65)';
+      ctx.lineWidth = Math.max(1, spriteW * 0.025);
+      ctx.strokeRect(screenX - spriteW * 0.31, drawTop + spriteH * 0.24, spriteW * 0.62, spriteH * 0.35);
+      // Armored plate carrier
+      ctx.fillStyle = hitRed ? '#dd4444' : '#2c2c2c';
+      ctx.fillRect(screenX - spriteW * 0.24, drawTop + spriteH * 0.28, spriteW * 0.48, spriteH * 0.22);
+      // Tactical vest mag pouches + red team strap
+      ctx.fillStyle = hitRed ? '#bb2222' : '#3f3f46';
+      ctx.fillRect(screenX - spriteW * 0.22, drawTop + spriteH * 0.4, spriteW * 0.12, spriteH * 0.12);
+      ctx.fillRect(screenX - spriteW * 0.06, drawTop + spriteH * 0.4, spriteW * 0.12, spriteH * 0.12);
+      ctx.fillRect(screenX + spriteW * 0.1, drawTop + spriteH * 0.4, spriteW * 0.12, spriteH * 0.12);
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(screenX - spriteW * 0.31, drawTop + spriteH * 0.25, spriteW * 0.1, spriteH * 0.33);
       // Rifle across chest
-      ctx.fillStyle = '#1c1c1c';
-      ctx.fillRect(screenX - spriteW * 0.46, top + spriteH * 0.41, spriteW * 0.92, spriteH * 0.065);
+      ctx.fillStyle = '#18181b';
+      ctx.fillRect(screenX - spriteW * 0.48, drawTop + spriteH * 0.41, spriteW * 0.96, spriteH * 0.068);
       ctx.fillStyle = '#7a4b26';
-      ctx.fillRect(screenX - spriteW * 0.46, top + spriteH * 0.41, spriteW * 0.22, spriteH * 0.075);
-      // Enemy muzzle flash
+      ctx.fillRect(screenX - spriteW * 0.48, drawTop + spriteH * 0.41, spriteW * 0.22, spriteH * 0.075);
+      // Double-layer enemy muzzle flash
       if (e.muzzleFlash > 0) {
         ctx.fillStyle = 'rgba(255, 225, 95, 0.92)';
         ctx.beginPath();
-        ctx.arc(screenX + spriteW * 0.44, top + spriteH * 0.44, spriteW * 0.22, 0, Math.PI * 2);
+        ctx.arc(screenX + spriteW * 0.46, drawTop + spriteH * 0.44, spriteW * 0.26, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(255, 255, 230, 0.96)';
+        ctx.beginPath();
+        ctx.arc(screenX + spriteW * 0.46, drawTop + spriteH * 0.44, spriteW * 0.11, 0, Math.PI * 2);
         ctx.fill();
       }
-      // Head
-      ctx.fillStyle = hitRed ? '#ffaaaa' : '#d5a57a';
+      // 3D sphere-shaded head + helmet + mask + visor
+      const headGrad = ctx.createRadialGradient(
+        screenX - spriteW * 0.06, drawTop + spriteH * 0.1, spriteW * 0.02,
+        screenX, drawTop + spriteH * 0.14, spriteW * 0.2
+      );
+      headGrad.addColorStop(0, hitRed ? '#ffcccc' : '#ecc198');
+      headGrad.addColorStop(1, hitRed ? '#cc3333' : '#9c6e46');
+      ctx.fillStyle = headGrad;
       ctx.beginPath();
-      ctx.arc(screenX, top + spriteH * 0.14, spriteW * 0.19, 0, Math.PI * 2);
+      ctx.arc(screenX, drawTop + spriteH * 0.14, spriteW * 0.19, 0, Math.PI * 2);
       ctx.fill();
-      // Classic red shemagh / bandana & eyes
+      ctx.strokeStyle = 'rgba(15, 12, 10, 0.55)';
+      ctx.stroke();
+      // Helmet dome with specular top highlight
+      const helmGrad = ctx.createLinearGradient(screenX - spriteW * 0.2, 0, screenX + spriteW * 0.2, 0);
+      helmGrad.addColorStop(0, '#18181b');
+      helmGrad.addColorStop(0.45, '#52525b');
+      helmGrad.addColorStop(1, '#18181b');
+      ctx.fillStyle = hitRed ? '#cc3333' : helmGrad;
+      ctx.beginPath();
+      ctx.arc(screenX, drawTop + spriteH * 0.11, spriteW * 0.2, Math.PI, 0);
+      ctx.fill();
+      // Red shemagh mask
       ctx.fillStyle = '#b91c1c';
-      ctx.fillRect(screenX - spriteW * 0.19, top + spriteH * 0.12, spriteW * 0.38, spriteH * 0.09);
-      ctx.fillStyle = '#1a1a1a';
-      ctx.fillRect(screenX - spriteW * 0.11, top + spriteH * 0.1, spriteW * 0.06, spriteH * 0.025);
-      ctx.fillRect(screenX + spriteW * 0.05, top + spriteH * 0.1, spriteW * 0.06, spriteH * 0.025);
+      ctx.fillRect(screenX - spriteW * 0.19, drawTop + spriteH * 0.13, spriteW * 0.38, spriteH * 0.09);
+      // Dark tactical goggles
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(screenX - spriteW * 0.15, drawTop + spriteH * 0.09, spriteW * 0.3, spriteH * 0.045);
+      ctx.fillStyle = '#f59e0b';
+      ctx.fillRect(screenX - spriteW * 0.13, drawTop + spriteH * 0.1, spriteW * 0.1, spriteH * 0.025);
+      ctx.fillRect(screenX + spriteW * 0.03, drawTop + spriteH * 0.1, spriteW * 0.1, spriteH * 0.025);
+      // Valorant-style flashed/stunned halo when hit by Q Flash
+      if (e.stunTimer > 0) {
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath();
+        ctx.arc(screenX, top - 6, Math.max(4, spriteW * 0.12), 0, Math.PI * 2);
+        ctx.fill();
+      }
 
       // Tiny HP bar when damaged
       if (e.hp < 100 && dist < 10) {
@@ -1032,6 +1485,11 @@
       ctx.fillStyle = `rgba(255, 210, 110, ${(player.flash * 1.4).toFixed(2)})`;
       ctx.fillRect(0, 0, RENDER_W, RENDER_H);
     }
+    // Flashbang white glow when casting Q
+    if (flashScreen > 0) {
+      ctx.fillStyle = `rgba(255, 250, 210, ${(flashScreen * 0.55).toFixed(2)})`;
+      ctx.fillRect(0, 0, RENDER_W, RENDER_H);
+    }
 
     // Damage vignette
     if (player.hurtFlash > 0) {
@@ -1039,14 +1497,66 @@
       ctx.fillRect(0, 0, RENDER_W, RENDER_H);
     }
 
-    // Kill / Headshot banner
+    // Healing progress bar
+    if (healTimer > 0) {
+      const pct = 1 - healTimer / 2.2;
+      ctx.fillStyle = 'rgba(0,0,0,0.65)';
+      ctx.fillRect(RENDER_W / 2 - 90, RENDER_H * 0.62, 180, 16);
+      ctx.fillStyle = '#22c55e';
+      ctx.fillRect(RENDER_W / 2 - 88, RENDER_H * 0.62 + 2, 176 * pct, 12);
+      ctx.textAlign = 'center';
+      ctx.font = 'bold 12px "Courier New", monospace';
+      ctx.fillStyle = '#fff';
+      ctx.fillText('USING FIRST AID...', RENDER_W / 2, RENDER_H * 0.62 - 6);
+    }
+
+    // Kill / Headshot banner (Valorant coral-red & gold style)
     if (bannerTimer > 0 && bannerText) {
       ctx.save();
+      ctx.fillStyle = 'rgba(15, 25, 35, 0.82)';
+      ctx.fillRect(RENDER_W / 2 - 140, RENDER_H * 0.21, 280, 42);
+      ctx.fillStyle = bannerText === 'HEADSHOT!' ? '#ff4655' : '#00f5d4';
+      ctx.fillRect(RENDER_W / 2 - 140, RENDER_H * 0.21 + 38, 280, 4);
       ctx.textAlign = 'center';
-      ctx.font = 'bold 30px "Courier New", monospace';
-      ctx.fillStyle = bannerText === 'HEADSHOT!' ? '#ff3b30' : '#ffb422';
-      ctx.fillText(bannerText, RENDER_W / 2, RENDER_H * 0.26);
+      ctx.font = 'bold 26px "Courier New", monospace';
+      ctx.fillStyle = bannerText === 'HEADSHOT!' ? '#ff4655' : '#f8fafc';
+      ctx.fillText(bannerText, RENDER_W / 2, RENDER_H * 0.21 + 29);
       ctx.restore();
+    }
+
+    // Cinematic subtle vignette for natural eye focus
+    const vig = ctx.createRadialGradient(
+      RENDER_W / 2, RENDER_H / 2, RENDER_H * 0.36,
+      RENDER_W / 2, RENDER_H / 2, RENDER_W * 0.68
+    );
+    vig.addColorStop(0, 'rgba(0,0,0,0)');
+    vig.addColorStop(1, 'rgba(18,12,6,0.36)');
+    ctx.fillStyle = vig;
+    ctx.fillRect(0, 0, RENDER_W, RENDER_H);
+
+    // Drifting sunlit desert dust motes for living atmosphere
+    ctx.fillStyle = '#fff5dc';
+    for (const m of dustMotes) {
+      ctx.globalAlpha = m.a;
+      ctx.beginPath();
+      ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // Subtle speed lines around screen edges when sliding or slide-jumping
+    if (speedBoost > 0 && !player.scoped) {
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
+      ctx.lineWidth = 1.5;
+      for (let i = 0; i < 8; i++) {
+        const ang = (i / 8) * Math.PI * 2 + (performance.now() * 0.002);
+        const r1 = RENDER_H * 0.46;
+        const r2 = RENDER_W * 0.56;
+        ctx.beginPath();
+        ctx.moveTo(RENDER_W / 2 + Math.cos(ang) * r1, RENDER_H / 2 + Math.sin(ang) * r1);
+        ctx.lineTo(RENDER_W / 2 + Math.cos(ang) * r2, RENDER_H / 2 + Math.sin(ang) * r2);
+        ctx.stroke();
+      }
     }
 
     // HUD
@@ -1077,79 +1587,549 @@
     const w = currentWeapon();
     const bobX = Math.sin(player.bob) * (player.moving ? 6 : 0);
     const bobY = Math.abs(Math.cos(player.bob)) * (player.moving ? 7 : 0);
-    const reloadOffset = player.reloading > 0 ? Math.sin(player.reloading * 5) * 45 + 35 : 0;
-    const kickY = player.recoil * 26;
+    const isReloading = player.reloading > 0;
+    const relPhase = isReloading ? Math.sin(player.reloading * 5.2) : 0;
+    // Magazine detach progress (0 = seated, 1 = fully detached downward)
+    const relNorm = isReloading ? 1 - (player.reloading / Math.max(0.1, w.reload)) : 0;
+    const magDrop = isReloading ? Math.sin(relNorm * Math.PI) : 0;
+    const magOffsetY = magDrop * 72;
+    const magOffsetX = magDrop * -18;
+    const reloadOffset = isReloading ? Math.abs(relPhase) * 28 + 14 : 0;
+    const kickX = player.recoil * 16;
+    const kickY = player.recoil * 14;
 
-    const bx = RENDER_W * 0.68 + bobX;
-    const by = RENDER_H - 12 + bobY + kickY + reloadOffset;
+    // Position anchored near bottom-right, angled UP-LEFT toward center crosshair
+    // Plus smooth first-person draw/equip animation & mouse sway!
+    const equipNorm = equipTimer > 0 ? equipTimer / 0.36 : 0;
+    const equipY = equipNorm * equipNorm * 145;
+    const equipRot = w.melee ? equipNorm * -0.9 : equipNorm * 0.48;
+    const bx = RENDER_W * 0.67 + bobX + kickX + swayX;
+    const by = RENDER_H - 92 + bobY + kickY + reloadOffset + equipY;
+
+    // AWP / Operator bolt-action cycle animation during post-shot cooldown
+    const isBolting = w.id === 'awp' && player.fireCd > 0 && !isReloading;
+    const boltNorm = isBolting ? 1 - (player.fireCd / w.fireRate) : 0;
+    const boltActive = isBolting && boltNorm > 0.12 && boltNorm < 0.88;
+    const boltPull = boltActive ? Math.sin(((boltNorm - 0.12) / 0.76) * Math.PI) : 0;
 
     ctx.save();
     ctx.translate(bx, by);
+    // Stronger positive rotation so the -X barrel tip points firmly UP-LEFT toward crosshair
+    ctx.rotate((isReloading ? 0.82 - relPhase * 0.08 : 0.64) + boltPull * 0.1 + equipRot);
 
-    // Muzzle flash
+    // Muzzle flash at front-left barrel tip
     if (player.flash > 0 && !w.melee) {
-      ctx.fillStyle = 'rgba(255, 225, 90, 0.9)';
+      const fx = w.id === 'awp' ? -356 : w.id === 'm249' ? -330 : w.id === 'm4a1' ? -306 : w.id === 'ak47' ? -284 : -190;
+      const fy = -58;
+      ctx.fillStyle = 'rgba(255, 225, 95, 0.92)';
       ctx.beginPath();
-      ctx.arc(-85, -138, 22 + Math.random() * 14, 0, Math.PI * 2);
+      ctx.arc(fx, fy, 26 + Math.random() * 14, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = 'rgba(255, 255, 200, 0.95)';
+      ctx.fillStyle = 'rgba(255, 255, 215, 0.96)';
       ctx.beginPath();
-      ctx.arc(-85, -138, 10, 0, Math.PI * 2);
+      ctx.arc(fx, fy, 11, 0, Math.PI * 2);
       ctx.fill();
     }
 
     if (w.melee) {
-      ctx.rotate(-0.2 + player.recoil * 0.6);
-      ctx.fillStyle = '#3b2f2f';
-      ctx.fillRect(-16, -90, 24, 90);
+      // Delta Force "Black Sea" inspired Tactical Breaching Axe (one-hit kill)
+      const swing = player.recoil;
+      ctx.rotate(0.95 - swing * 1.32);
+      ctx.save();
+      ctx.scale(1, -1); // Flipped upright orientation
+
+      // Glowing slash motion trail during heavy swing
+      if (swing > 0.08) {
+        ctx.save();
+        ctx.strokeStyle = `rgba(56, 189, 248, ${Math.min(0.75, swing * 0.85)})`;
+        ctx.lineWidth = 18 * swing;
+        ctx.beginPath();
+        ctx.arc(-165, -45, 78, -2.4, -1.0);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Matte carbon-fiber & gunmetal reinforced shaft
+      const hGrad = ctx.createLinearGradient(-210, -24, 96, -24);
+      hGrad.addColorStop(0, '#0f172a');
+      hGrad.addColorStop(0.5, '#334155');
+      hGrad.addColorStop(1, '#0b1120');
+      ctx.fillStyle = hGrad;
+      ctx.fillRect(-208, -29, 304, 22);
+      // Carbon weave / tactical grip wraps
+      ctx.fillStyle = '#020617';
+      ctx.fillRect(-20, -32, 90, 28);
+      ctx.fillStyle = '#0ea5e9';
+      for (let gx = -12; gx < 62; gx += 16) ctx.fillRect(gx, -32, 3, 28);
+      // Heavy pommel cap
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(88, -32, 12, 28);
+
+      // Black-Sea tactical axe head (angular obsidian steel with weight-reduction cutout)
+      const headGrad = ctx.createLinearGradient(-218, -108, -126, -32);
+      headGrad.addColorStop(0, '#1e293b');
+      headGrad.addColorStop(0.55, '#0f172a');
+      headGrad.addColorStop(1, '#020617');
+      ctx.fillStyle = headGrad;
+      ctx.beginPath();
+      ctx.moveTo(-194, -32);
+      ctx.lineTo(-140, -32);
+      ctx.lineTo(-124, -92);
+      ctx.lineTo(-218, -102);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Weight-reduction slot cutout inside head
+      ctx.fillStyle = '#020617';
+      ctx.fillRect(-182, -74, 22, 14);
+
+      // Razor-honed curved steel edge + ice-blue sheen
+      const bGrad = ctx.createLinearGradient(-226, -108, -118, -90);
+      bGrad.addColorStop(0, '#f8fafc');
+      bGrad.addColorStop(0.45, '#7dd3fc');
+      bGrad.addColorStop(1, '#334155');
+      ctx.fillStyle = bGrad;
+      ctx.beginPath();
+      ctx.moveTo(-218, -102);
+      ctx.lineTo(-124, -92);
+      ctx.lineTo(-116, -112);
+      ctx.quadraticCurveTo(-174, -128, -230, -108);
+      ctx.closePath();
+      ctx.fill();
+
+      // Aggressive rear breaching spike
+      ctx.fillStyle = '#1e293b';
+      ctx.beginPath();
+      ctx.moveTo(-180, -7);
+      ctx.lineTo(-152, -7);
+      ctx.lineTo(-168, 52);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#bae6fd';
+      ctx.beginPath();
+      ctx.moveTo(-174, 22);
+      ctx.lineTo(-160, 22);
+      ctx.lineTo(-168, 54);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    } else if (w.id === 'm249') {
+      // ULTRA-DETAILED M249 SAW Light Machine Gun
+      const bodyGrad = ctx.createLinearGradient(0, -82, 0, -22);
+      bodyGrad.addColorStop(0, '#475569');
+      bodyGrad.addColorStop(0.32, '#1e293b');
+      bodyGrad.addColorStop(1, '#0f172a');
+
+      // Skeletonized heavy buttstock
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(0, -68, 126, 44);
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(14, -64, 96, 12);
+      ctx.fillRect(88, -66, 38, 46); // Buttplate
+
+      // Heavy boxy LMG receiver
+      ctx.fillStyle = bodyGrad;
+      ctx.fillRect(-195, -78, 200, 54);
+      // Top feed cover hinge & Picatinny rail
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(-188, -86, 178, 10);
+      for (let rx = -180; rx < -20; rx += 14) {
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(rx, -86, 6, 4);
+      }
+      // Iconic top carry handle
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.moveTo(-162, -84); ctx.lineTo(-152, -104); ctx.lineTo(-98, -104); ctx.lineTo(-88, -84);
+      ctx.stroke();
+
+      // Perforated ventilated heat shield / barrel shroud
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(-264, -72, 74, 28);
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(-262, -72, 70, 5);
+      // Cooling holes
+      ctx.fillStyle = '#090d16';
+      for (let hx = -256; hx < -198; hx += 12) {
+        ctx.fillRect(hx, -63, 7, 10);
+      }
+
+      // Heavy barrel + birdcage flash hider + front sight post
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(-324, -64, 62, 14);
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(-322, -62, 58, 3);
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(-334, -67, 14, 20); // Flash hider
+      ctx.fillRect(-288, -82, 8, 20); // Front sight post
+
+      // Folded steel bipod legs underneath barrel
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(-268, -44, 54, 6);
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(-216, -46, 12, 10);
+
+      // Large 100-round olive ammo box magazine + hanging brass bullet belt (detaches on reload!)
+      ctx.save();
+      ctx.translate(magOffsetX, magOffsetY);
+      // Olive-drab box mag
+      const magGrad = ctx.createLinearGradient(-122, -26, -54, 42);
+      magGrad.addColorStop(0, '#4a5d3f');
+      magGrad.addColorStop(1, '#263320');
+      ctx.fillStyle = magGrad;
+      ctx.fillRect(-124, -24, 68, 60);
+      ctx.strokeStyle = '#1a2416';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(-124, -24, 68, 60);
+      // Ribbed stencil label
+      ctx.fillStyle = 'rgba(250, 204, 21, 0.55)';
+      ctx.fillRect(-114, -10, 48, 8);
+      ctx.fillStyle = '#1a2416';
+      ctx.font = 'bold 8px monospace';
+      ctx.fillText('5.56 SAW', -112, -3);
+
+      // Linked brass bullet belt feeding upward into receiver!
+      const beltShake = player.flash > 0 ? Math.sin(performance.now() * 0.08) * 3 : 0;
+      for (let b = 0; b < 5; b++) {
+        const bxPos = -86 - b * 3 + beltShake;
+        const byPos = -24 - b * 9;
+        // Steel belt link
+        ctx.fillStyle = '#1f2937';
+        ctx.fillRect(bxPos - 2, byPos, 18, 6);
+        // Brass casing + copper tip
+        ctx.fillStyle = '#eab308';
+        ctx.fillRect(bxPos, byPos + 1, 12, 4);
+        ctx.fillStyle = '#c2410c';
+        ctx.fillRect(bxPos - 4, byPos + 1, 5, 4);
+      }
+      ctx.restore();
+
+      // Glowing tactical cyan status strip on receiver side
+      ctx.fillStyle = '#00f5d4';
+      ctx.fillRect(-165, -52, 60, 4);
+      ctx.fillStyle = '#fbbf24';
+      ctx.fillRect(-98, -52, 22, 4);
+    } else if (w.id === 'awp') {
+      // Valorant Operator-style Heavy Sniper (detailed metallic gradient + scope)
+      const bodyGrad = ctx.createLinearGradient(0, -76, 0, -22);
+      bodyGrad.addColorStop(0, '#475569');
+      bodyGrad.addColorStop(0.35, '#1e293b');
+      bodyGrad.addColorStop(1, '#0f172a');
+      // Stock + cheek rest
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(0, -68, 128, 44);
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(28, -76, 62, 10);
+      // Heavy angular receiver
+      ctx.fillStyle = bodyGrad;
+      ctx.fillRect(-200, -74, 206, 52);
+      // Recessed vent slots + coral accent stripe
+      ctx.fillStyle = '#ff4655';
+      ctx.fillRect(-190, -52, 180, 7);
+      ctx.fillStyle = '#00f5d4';
+      ctx.fillRect(-190, -43, 55, 3);
+      // Extended box magazine (visibly detaches on reload)
+      ctx.save();
+      ctx.translate(magOffsetX, magOffsetY);
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(-90, -22, 36, 44);
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(-84, -16, 24, 6);
+      ctx.restore();
+      // Fluted long barrel + heavy muzzle brake
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(-340, -66, 146, 14);
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(-340, -64, 140, 4);
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(-356, -70, 22, 22);
+      // Oversized tactical scope + mounts + glowing cyan objective lens
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(-118, -78, 12, 8);
+      ctx.fillRect(-52, -78, 12, 8);
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(-138, -98, 112, 24);
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(-138, -98, 112, 5);
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(-152, -102, 18, 32);
+      ctx.fillStyle = '#00f5d4';
+      ctx.fillRect(-154, -99, 5, 26);
+      // Animated bolt handle (cycles back & up during post-shot recovery)
+      ctx.save();
+      ctx.translate(boltPull * 38, -boltPull * 14);
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(-36, -62, 24, 6);
       ctx.fillStyle = '#cbd5e1';
       ctx.beginPath();
-      ctx.moveTo(-12, -90); ctx.lineTo(6, -180); ctx.lineTo(14, -90); ctx.closePath();
+      ctx.arc(-12, -59, 6, 0, Math.PI * 2);
       ctx.fill();
-    } else if (w.id === 'awp') {
-      // Olive body + long barrel + scope
-      ctx.fillStyle = '#4c5f3f';
-      ctx.fillRect(-20, -110, 36, 120);
-      ctx.fillStyle = '#222';
-      ctx.fillRect(-14, -220, 14, 130);
-      ctx.fillRect(-24, -145, 28, 34);
+      ctx.restore();
     } else if (w.id === 'ak47') {
-      // Iconic wood & steel AK
-      ctx.fillStyle = '#8f5934';
-      ctx.fillRect(-18, -95, 34, 105);
-      ctx.fillStyle = '#282828';
-      ctx.fillRect(-15, -185, 20, 100);
-      ctx.fillStyle = '#754424';
-      ctx.fillRect(-17, -155, 24, 38);
-      ctx.fillStyle = '#1f1f1f';
-      ctx.fillRect(-10, -195, 8, 22);
+      // Valorant Vandal-style Rifle (detailed receiver, bevels, curved mag, rail)
+      const bodyGrad = ctx.createLinearGradient(0, -76, 0, -24);
+      bodyGrad.addColorStop(0, '#475569');
+      bodyGrad.addColorStop(0.3, '#1f2937');
+      bodyGrad.addColorStop(1, '#0f172a');
+      // Stock
+      ctx.fillStyle = '#111827';
+      ctx.fillRect(0, -66, 124, 38);
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(10, -64, 108, 6);
+      // Main receiver body
+      ctx.fillStyle = bodyGrad;
+      ctx.fillRect(-190, -74, 196, 46);
+      // Ejection port & charging handle
+      ctx.fillStyle = '#0b1120';
+      ctx.fillRect(-72, -62, 34, 10);
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(-48, -60, 12, 6);
+      // Ribbed curved magazine (visibly detaches on reload)
+      ctx.save();
+      ctx.translate(magOffsetX, magOffsetY);
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.moveTo(-104, -28); ctx.lineTo(-70, -28); ctx.lineTo(-84, 30); ctx.lineTo(-118, 25);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-104, -10); ctx.lineTo(-78, -8);
+      ctx.moveTo(-110, 8); ctx.lineTo(-84, 10);
+      ctx.stroke();
+      ctx.restore();
+      // Valorant cyan & coral trim strips
+      ctx.fillStyle = '#00f5d4';
+      ctx.fillRect(-170, -52, 68, 5);
+      ctx.fillStyle = '#ff4655';
+      ctx.fillRect(-92, -52, 44, 5);
+      // Handguard vents + barrel + muzzle brake
+      ctx.fillStyle = '#0f172a';
+      for (let vx = -182; vx < -140; vx += 10) ctx.fillRect(vx, -64, 5, 10);
+      ctx.fillRect(-270, -62, 82, 12);
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(-268, -60, 78, 3);
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(-284, -66, 18, 20);
+      // Top Picatinny rail & reflex sight
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(-138, -82, 92, 8);
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(-118, -94, 42, 14);
+      ctx.fillStyle = '#00f5d4';
+      ctx.fillRect(-100, -90, 6, 4);
     } else if (w.id === 'm4a1') {
-      ctx.fillStyle = '#374151';
-      ctx.fillRect(-20, -100, 36, 110);
-      ctx.fillStyle = '#1f2937';
-      ctx.fillRect(-14, -185, 18, 95);
-      ctx.fillRect(-22, -135, 32, 10);
+      // Valorant Phantom-style Suppressed Carbine (matte metallic + integrated silencer)
+      const bodyGrad = ctx.createLinearGradient(0, -74, 0, -24);
+      bodyGrad.addColorStop(0, '#334155');
+      bodyGrad.addColorStop(0.35, '#1e293b');
+      bodyGrad.addColorStop(1, '#090d16');
+      // Stock
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(0, -66, 120, 38);
+      // Receiver
+      ctx.fillStyle = bodyGrad;
+      ctx.fillRect(-186, -74, 190, 46);
+      // Angled grip & magazine (visibly detaches on reload)
+      ctx.save();
+      ctx.translate(magOffsetX, magOffsetY);
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(-100, -28, 30, 48);
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(-94, -22, 18, 5);
+      ctx.restore();
+      // Long integrated matte suppressor with sheen
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(-306, -67, 122, 20);
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(-302, -65, 114, 4);
+      // Subtle cyan energy line
+      ctx.fillStyle = '#00f5d4';
+      ctx.fillRect(-170, -52, 96, 3);
+      // Holographic sight + glowing cyan reticle bar
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(-124, -88, 62, 16);
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(-124, -88, 62, 4);
+      ctx.fillStyle = '#00f5d4';
+      ctx.fillRect(-98, -84, 12, 4);
     } else {
-      // Pistol
-      ctx.fillStyle = w.color;
-      ctx.fillRect(-18, -115, 30, 80);
-      ctx.fillStyle = '#262626';
-      ctx.fillRect(-15, -135, 24, 48);
+      // Detailed P1911 / M1911 Pistol (classic .45 ACP side profile)
+      // Detachable single-stack magazine on reload
+      if (isReloading) {
+        ctx.save();
+        ctx.translate(magOffsetX + 6, magOffsetY);
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(-4, -12, 22, 46);
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(-4, 28, 22, 6);
+        ctx.restore();
+      }
+      // Angled steel grip frame
+      ctx.fillStyle = '#1e293b';
+      ctx.beginPath();
+      ctx.moveTo(-22, -26); ctx.lineTo(22, -26); ctx.lineTo(42, 40); ctx.lineTo(-4, 40);
+      ctx.closePath();
+      ctx.fill();
+      // Classic checkered walnut wood grip panel
+      const wGrad = ctx.createLinearGradient(-10, -20, 34, 34);
+      wGrad.addColorStop(0, '#92400e');
+      wGrad.addColorStop(1, '#451a03');
+      ctx.fillStyle = wGrad;
+      ctx.beginPath();
+      ctx.moveTo(-12, -18); ctx.lineTo(14, -18); ctx.lineTo(30, 32); ctx.lineTo(2, 32);
+      ctx.closePath();
+      ctx.fill();
+      // Grip brass screws
+      ctx.fillStyle = '#d97706';
+      ctx.fillRect(0, -10, 4, 4);
+      ctx.fillRect(16, 20, 4, 4);
+      // Lower steel receiver dust cover
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(-156, -50, 178, 26);
+      // Trigger guard & trigger
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(-58, -28, 36, 22);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(-34, -26, 6, 14);
+      // Exposed rear hammer & beavertail safety
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(18, -56, 18, 10);
+      ctx.fillStyle = '#64748b';
+      ctx.beginPath();
+      ctx.arc(28, -68, 8, Math.PI * 0.8, Math.PI * 2.1);
+      ctx.fill();
+      // Brushed parkerized steel slide (P1911 silhouette)
+      const sg = ctx.createLinearGradient(0, -78, 0, -48);
+      sg.addColorStop(0, w.id === 'deagle' ? '#e2e8f0' : '#94a3b8');
+      sg.addColorStop(0.45, w.id === 'deagle' ? '#94a3b8' : '#475569');
+      sg.addColorStop(1, '#1e293b');
+      ctx.fillStyle = sg;
+      ctx.fillRect(-168, -76, 192, 28);
+      // Ejection port cutout
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(-86, -74, 34, 12);
+      // Rear angled slide serrations
+      ctx.fillStyle = '#0f172a';
+      for (let sx = -18; sx < 14; sx += 7) ctx.fillRect(sx, -72, 3, 20);
+      // Low-profile front & rear iron sights
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(10, -82, 10, 7);
+      ctx.fillRect(-162, -82, 8, 7);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(-160, -80, 4, 3);
     }
-    // Tactical gloved CT hand gripping weapon
-    ctx.fillStyle = '#2c353d';
-    ctx.fillRect(-28, -56, 48, 56);
-    ctx.fillStyle = '#475569';
-    ctx.fillRect(-24, -48, 12, 16);
+
+    // Optimized Minecraft-style blocky arms: clearly visible, LEFT arm bends at elbow from bottom-right onto gun!
+    if (!w.melee) {
+      const handX = isReloading ? -104 + magOffsetX * 0.9 : -168;
+      const handY = isReloading ? -4 + magOffsetY * 0.95 : -24;
+      const elbowX = -235;
+      const elbowY = 88;
+
+      // Segment 1: Left upper-arm / forearm extending ALL the way off bottom-LEFT edge to elbow
+      ctx.save();
+      const startX = -390;
+      const startY = 265;
+      const dx1 = elbowX - startX;
+      const dy1 = elbowY - startY;
+      const len1 = Math.hypot(dx1, dy1);
+      const ang1 = Math.atan2(dy1, dx1);
+      ctx.translate(startX, startY);
+      ctx.rotate(ang1);
+      ctx.fillStyle = '#2b5466';
+      ctx.fillRect(0, -28, len1 + 10, 56);
+      ctx.fillStyle = '#1c3a47';
+      ctx.fillRect(0, -28, len1 + 10, 14);
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(0, -28, len1 + 10, 56);
+      ctx.restore();
+
+      // Segment 2: Left forearm bending UP from elbow straight onto the gun
+      ctx.save();
+      const dx2 = handX - elbowX;
+      const dy2 = handY - elbowY;
+      const len2 = Math.hypot(dx2, dy2);
+      const ang2 = Math.atan2(dy2, dx2);
+      ctx.translate(elbowX, elbowY);
+      ctx.rotate(ang2);
+      ctx.fillStyle = '#2b5466';
+      ctx.fillRect(0, -26, len2 - 18, 52);
+      ctx.fillStyle = '#1c3a47';
+      ctx.fillRect(0, -26, len2 - 18, 12);
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(0, -26, len2 - 18, 52);
+      // Tactical cuff + CYAN left-arm ID band
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(len2 - 34, -29, 16, 58);
+      ctx.fillStyle = '#00f5d4';
+      ctx.fillRect(len2 - 28, -29, 5, 58);
+      // Blocky left hand gripping foregrip / magazine
+      ctx.fillStyle = '#e0b088';
+      ctx.fillRect(len2 - 18, -24, 38, 48);
+      ctx.fillStyle = '#b9855a';
+      ctx.fillRect(len2 - 18, -24, 10, 48);
+      ctx.strokeStyle = '#1e1b18';
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(len2 - 18, -24, 38, 48);
+      ctx.restore();
+    }
+
+    // RIGHT ARM (clearly positioned on the right, holding pistol grip / Fire Axe / cycling AWP bolt)
+    ctx.save();
+    const rx = 28 + kickX * 0.25 - boltPull * 32;
+    const ry = -2 + kickY * 0.2 - boltPull * 46;
+    ctx.translate(rx, ry);
+    ctx.rotate(-0.32 - boltPull * 0.25);
+    // Blocky right hand with crisp outline
+    ctx.fillStyle = '#e0b088';
+    ctx.fillRect(-30, -26, 60, 40);
+    ctx.fillStyle = '#b9855a';
+    ctx.fillRect(-30, -26, 13, 40);
+    ctx.strokeStyle = '#1e1b18';
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(-30, -26, 60, 40);
+    // Tactical dark wrist cuff + CORAL-RED right-arm ID band
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(-33, 14, 66, 16);
+    ctx.fillStyle = '#ff4655';
+    ctx.fillRect(-33, 19, 66, 5);
+    // Distinct navy-blue blocky right sleeve
+    ctx.fillStyle = '#2d3f5e';
+    ctx.fillRect(-33, 30, 66, 150);
+    ctx.fillStyle = '#1c283d';
+    ctx.fillRect(-33, 30, 15, 150);
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(-33, 30, 66, 150);
+    ctx.restore();
     ctx.restore();
   }
 
   function drawCrosshair() {
     const cx = RENDER_W / 2, cy = RENDER_H / 2;
-    const gap = 5 + (player.moving ? 6 : 0) + player.recoil * 16;
-    const len = 7;
+    const gap = 4 + (player.moving ? 5 : 0) + player.recoil * 14;
+    const len = 6;
 
-    ctx.strokeStyle = '#00ff44';
+    // Valorant crisp cyan crosshair + subtle dark outline for high contrast on bright sky/walls
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.65)';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(cx - gap - len, cy); ctx.lineTo(cx - gap, cy);
+    ctx.moveTo(cx + gap, cy); ctx.lineTo(cx + gap + len, cy);
+    ctx.moveTo(cx, cy - gap - len); ctx.lineTo(cx, cy - gap);
+    ctx.moveTo(cx, cy + gap); ctx.lineTo(cx, cy + gap + len);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#00f5d4';
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(cx - gap - len, cy); ctx.lineTo(cx - gap, cy);
@@ -1157,6 +2137,8 @@
     ctx.moveTo(cx, cy - gap - len); ctx.lineTo(cx, cy - gap);
     ctx.moveTo(cx, cy + gap); ctx.lineTo(cx, cy + gap + len);
     ctx.stroke();
+    ctx.fillStyle = '#00f5d4';
+    ctx.fillRect(cx - 1, cy - 1, 2, 2);
 
     if (hitMarker > 0) {
       ctx.strokeStyle = hitMarkerHS ? '#ff2222' : '#ffffff';
@@ -1212,6 +2194,43 @@
     }
     ctx.restore();
 
+    // PUBG-style top compass bar
+    const compW = 280;
+    const compX = RENDER_W / 2 - compW / 2;
+    const deg = ((player.angle * 180 / Math.PI) % 360 + 360) % 360;
+    ctx.fillStyle = 'rgba(0,0,0,0.42)';
+    ctx.fillRect(compX, 50, compW, 20);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(compX, 50, compW, 20);
+    ctx.clip();
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 11px "Courier New", monospace';
+    const dirs = [[0,'E'],[45,'SE'],[90,'S'],[135,'SW'],[180,'W'],[225,'NW'],[270,'N'],[315,'NE']];
+    for (const [d, lbl] of dirs) {
+      let diff = d - deg;
+      if (diff > 180) diff -= 360;
+      if (diff < -180) diff += 360;
+      const sx = RENDER_W / 2 + diff * 2.2;
+      ctx.fillStyle = lbl === 'N' ? '#fbbf24' : '#e5e7eb';
+      ctx.fillText(lbl, sx, 64);
+    }
+    ctx.restore();
+    ctx.fillStyle = '#ffb422';
+    ctx.fillRect(RENDER_W / 2 - 1, 48, 2, 6);
+
+    // PUBG-style ALIVE & KILLS badge (top-right under feed)
+    const aliveCount = enemies.filter(e => e.alive).length + (player.hp > 0 ? 1 : 0);
+    ctx.fillStyle = 'rgba(0,0,0,0.58)';
+    ctx.fillRect(RENDER_W - 156, 12, 66, 26);
+    ctx.fillRect(RENDER_W - 82, 12, 66, 26);
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 13px "Courier New", monospace';
+    ctx.fillStyle = '#fff';
+    ctx.fillText(`存活 ${aliveCount}`, RENDER_W - 123, 30);
+    ctx.fillStyle = '#fbbf24';
+    ctx.fillText(`擊殺 ${totalKills}`, RENDER_W - 49, 30);
+
     // Top-center Score & Timer
     const mins = Math.floor(roundTime / 60);
     const secs = String(Math.floor(roundTime % 60)).padStart(2, '0');
@@ -1226,12 +2245,12 @@
     ctx.fillStyle = '#ff6b52';
     ctx.fillText(`${tScore} T`, RENDER_W / 2 + 58, 35);
 
-    // Top-right Kill Feed
+    // Top-right Kill Feed (positioned below ALIVE/KILLS badges to prevent overlap)
     ctx.textAlign = 'right';
     ctx.font = 'bold 13px "Courier New", monospace';
     killFeed.forEach((k, i) => {
       ctx.fillStyle = k.isHS ? '#ff5555' : '#ffe399';
-      ctx.fillText(k.text, RENDER_W - 18, 28 + i * 18);
+      ctx.fillText(k.text, RENDER_W - 18, 56 + i * 18);
     });
 
     // Bottom classic CS 1.6 HUD digits
@@ -1241,10 +2260,36 @@
 
     ctx.textAlign = 'left';
     ctx.font = 'bold 26px "Courier New", monospace';
-    ctx.fillStyle = player.hp <= 25 ? '#ff3333' : '#ffb422';
-    ctx.fillText(`+ ${player.hp}`, 26, RENDER_H - 24);
+    ctx.fillStyle = player.hp <= 25 ? '#ff3333' : (displayHp < player.hp ? '#4ade80' : '#ffb422');
+    ctx.fillText(`+ ${Math.round(displayHp)}`, 26, RENDER_H - 24);
     ctx.fillStyle = '#ffb422';
     ctx.fillText(`⛨ ${player.armor}`, 132, RENDER_H - 24);
+
+    // Floating heal/shield numbers rising fast above HP & Armor display
+    for (const f of healFloats) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, Math.min(1, f.life / 0.9));
+      ctx.font = 'bold 22px "Courier New", monospace';
+      ctx.fillStyle = f.color || '#4ade80';
+      ctx.fillText(f.text, f.x, f.y);
+      ctx.restore();
+    }
+
+    // Heal ability placed right next to HP & Armor (bottom-left)
+    const abX = 256;
+    const abY = RENDER_H - 52;
+    const ready = abilityC > 0;
+    ctx.fillStyle = ready ? 'rgba(15, 25, 35, 0.85)' : 'rgba(15, 25, 35, 0.45)';
+    ctx.fillRect(abX, abY, 72, 38);
+    ctx.strokeStyle = ready ? '#00f5d4' : 'rgba(148, 163, 184, 0.35)';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(abX, abY, 72, 38);
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 11px "Courier New", monospace';
+    ctx.fillStyle = ready ? '#00f5d4' : '#64748b';
+    ctx.fillText('[E] 治療', abX + 36, abY + 15);
+    ctx.fillStyle = ready ? '#f8fafc' : '#94a3b8';
+    ctx.fillText(ready ? '●' : '0', abX + 36, abY + 30);
 
     // Money
     ctx.textAlign = 'right';
@@ -1256,7 +2301,7 @@
     ctx.font = 'bold 26px "Courier New", monospace';
     ctx.fillStyle = '#ffb422';
     if (w.melee) {
-      ctx.fillText('KNIFE', RENDER_W - 26, RENDER_H - 24);
+      ctx.fillText('AXE', RENDER_W - 26, RENDER_H - 24);
     } else if (player.reloading > 0) {
       ctx.fillText('RELOAD', RENDER_W - 26, RENDER_H - 24);
     } else {
@@ -1267,7 +2312,7 @@
     ctx.textAlign = 'center';
     ctx.font = 'bold 13px "Courier New", monospace';
     ctx.fillStyle = 'rgba(255,210,120,0.85)';
-    ctx.fillText(`[${player.slot}] ${w.name}`, RENDER_W / 2, RENDER_H - 18);
+    ctx.fillText(`[${player.slot}] ${w.name}`, RENDER_W / 2, RENDER_H - 12);
 
     // Round end / Freeze banners
     if (roundMessage) {
@@ -1292,11 +2337,52 @@
     if (buyOpen) return;
 
     if (e.code === 'KeyR') startReload();
-    if (e.code === 'Digit1' && player.weapons[1]) { player.slot = 1; player.scoped = false; player.reloading = 0; }
-    if (e.code === 'Digit2' && player.weapons[2]) { player.slot = 2; player.scoped = false; player.reloading = 0; }
-    if (e.code === 'Digit3') { player.slot = 3; player.scoped = false; player.reloading = 0; }
-    if (e.code === 'Space' && player.jumpZ === 0) player.jumpV = 115;
+    // Heal Orb (E key)
+    if (e.code === 'KeyE' && abilityC > 0 && (player.hp < 100 || player.armor < 100) && player.hp > 0) {
+      abilityC--;
+      const healed = Math.min(45, 100 - player.hp);
+      const shielded = Math.min(25, 100 - player.armor);
+      player.hp += healed;
+      player.armor += shielded;
+      if (healed > 0) healFloats.push({ text: `+${healed}`, x: 52, y: RENDER_H - 58, vy: 95, life: 0.9, color: '#4ade80' });
+      if (shielded > 0) healFloats.push({ text: `+${shielded}`, x: 158, y: RENDER_H - 58, vy: 95, life: 0.9, color: '#38bdf8' });
+      bannerText = `HEAL +${healed} / +${shielded}`;
+      bannerTimer = 0.9;
+      sfx.buy();
+    }
+    // Slide (C key while running on ground)
+    if (e.code === 'KeyC' && player.hp > 0 && freezeTime <= 0 && player.moving &&
+        player.jumpZ === 0 && slideTimer <= 0 && slideCd <= 0) {
+      slideTimer = 0.75;
+      slideElapsed = 0;
+      slideCd = 0.9;
+      slideDirX = Math.cos(player.angle);
+      slideDirY = Math.sin(player.angle);
+      sfx.knife();
+    }
+    if (e.code === 'KeyH' && medkits > 0 && player.hp < 75 && healTimer <= 0 && player.hp > 0) {
+      healTimer = 2.2;
+    }
+    if (e.code === 'Digit1' && player.weapons[1]) { player.slot = 1; player.scoped = false; player.reloading = 0; equipTimer = 0.36; sfx.reload(); }
+    if (e.code === 'Digit2' && player.weapons[2]) { player.slot = 2; player.scoped = false; player.reloading = 0; equipTimer = 0.32; sfx.reload(); }
+    if (e.code === 'Digit3') { player.slot = 3; player.scoped = false; player.reloading = 0; equipTimer = 0.36; sfx.knife(); }
+    if (e.code === 'Space' && player.jumpZ <= getGroundZ(player.x, player.y) + 0.5 && (slideTimer <= 0 || slideElapsed >= 0.2)) {
+      if (slideTimer > 0) { slideTimer = 0; slideElapsed = 0; }
+      player.jumpV = 230;
+    }
   });
+
+  window.addEventListener('wheel', e => {
+    if (!gameStarted || buyOpen) return;
+    const slots = [1, 2, 3].filter(s => s === 3 || player.weapons[s]);
+    const idx = slots.indexOf(player.slot);
+    const nextIdx = (idx + (e.deltaY > 0 ? 1 : -1) + slots.length) % slots.length;
+    player.slot = slots[nextIdx];
+    player.scoped = false;
+    player.reloading = 0;
+    equipTimer = 0.34;
+    if (player.slot === 3) sfx.knife(); else sfx.reload();
+  }, { passive: true });
 
   window.addEventListener('keyup', e => { keys[e.code] = false; });
 
@@ -1304,13 +2390,15 @@
     if (!pointerLocked || buyOpen || !gameStarted) return;
     const sens = player.scoped ? 0.0011 : 0.0024;
     player.angle += e.movementX * sens;
+    player.pitch = Math.max(-420, Math.min(220, player.pitch - e.movementY * (player.scoped ? 0.7 : 1.15)));
+    swayX = Math.max(-24, Math.min(24, swayX - e.movementX * 0.45));
   });
 
   canvas.addEventListener('mousedown', e => {
     if (!gameStarted || buyOpen) return;
     initAudio();
     if (document.pointerLockElement !== canvas) {
-      canvas.requestPointerLock();
+      try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (_) {}
       return;
     }
     if (e.button === 0) {
@@ -1334,7 +2422,7 @@
     startOverlay.classList.add('hidden');
     gameStarted = true;
     startRound(true);
-    canvas.requestPointerLock();
+    try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (_) {}
   });
 
   // ==================== MAIN LOOP ====================
