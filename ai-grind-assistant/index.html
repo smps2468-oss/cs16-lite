@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI 代肝輔助系統 — 下載與說明</title>
+  <style>
+    :root {
+      --bg: #000000;
+      --panel: #0b0b0d;
+      --surface: #121216;
+      --border: #26262c;
+      --text: #f4f4f5;
+      --muted: #a1a1aa;
+      --accent: #38bdf8;
+      --green: #22c55e;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", "Microsoft JhengHei", "PingFang TC", "Hiragino Sans", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 16px 28px;
+      border-bottom: 1px solid var(--border);
+      background: var(--panel);
+    }
+    .brand { font-size: 18px; font-weight: 700; }
+    .lang-switcher { position: relative; display: inline-flex; align-items: center; }
+    .globe-btn {
+      width: 34px; height: 34px; padding: 0; border-radius: 50%;
+      background: #000000; border: 1px solid #3f3f46;
+      display: inline-flex; align-items: center; justify-content: center;
+      cursor: pointer;
+    }
+    .globe-btn:hover { border-color: #71717a; background: #09090b; }
+    .globe-btn svg { width: 18px; height: 18px; stroke: #e4e4e7; fill: #000000; }
+    .lang-menu {
+      position: absolute; top: calc(100% + 8px); right: 0; min-width: 148px;
+      background: #09090b; border: 1px solid var(--border); border-radius: 10px;
+      padding: 6px; display: none; flex-direction: column; gap: 2px; z-index: 1000;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.75);
+    }
+    .lang-menu.open { display: flex; }
+    .lang-option {
+      width: 100%; text-align: left; background: transparent; color: var(--text);
+      border: none; padding: 8px 10px; border-radius: 7px; font-size: 13px;
+      cursor: pointer; display: flex; justify-content: space-between;
+    }
+    .lang-option:hover { background: #18181b; }
+    .lang-option.active { background: #18181b; color: var(--accent); font-weight: 600; }
+
+    main {
+      max-width: 920px;
+      margin: 40px auto;
+      padding: 0 20px;
+    }
+    .hero {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 32px;
+      margin-bottom: 24px;
+    }
+    h1 { margin: 0 0 12px; font-size: 32px; }
+    .subtitle { color: var(--muted); margin: 0 0 24px; font-size: 16px; }
+    .actions { display: flex; gap: 12px; flex-wrap: wrap; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 12px 20px; border-radius: 10px; text-decoration: none;
+      font-weight: 600; font-size: 15px; border: 1px solid var(--border);
+    }
+    .btn-primary { background: var(--green); color: #052e16; border-color: var(--green); }
+    .btn-secondary { background: var(--surface); color: var(--text); }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+    }
+    .card h3 { margin: 0 0 8px; font-size: 16px; }
+    .card p { margin: 0; color: var(--muted); font-size: 14px; }
+    pre {
+      background: #070709;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      overflow-x: auto;
+      font-size: 13px;
+      color: #e4e4e7;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand" id="brandTitle">🤖 AI 代肝輔助系統</div>
+    <div class="lang-switcher" id="langSwitcher">
+      <button class="globe-btn" onclick="toggleLangMenu(event)" aria-label="Language selector">
+        <svg viewBox="0 0 24 24" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="9.5"></circle>
+          <ellipse cx="12" cy="12" rx="4" ry="9.5"></ellipse>
+          <line x1="2.5" y1="12" x2="21.5" y2="12"></line>
+          <path d="M4.5 7.5h15"></path>
+          <path d="M4.5 16.5h15"></path>
+        </svg>
+      </button>
+      <div id="langMenu" class="lang-menu">
+        <button class="lang-option" data-lang="zh-TW" onclick="setLanguage('zh-TW')"><span>繁體中文</span><span>✓</span></button>
+        <button class="lang-option" data-lang="zh-CN" onclick="setLanguage('zh-CN')"><span>简体中文</span><span>✓</span></button>
+        <button class="lang-option" data-lang="en" onclick="setLanguage('en')"><span>English</span><span>✓</span></button>
+        <button class="lang-option" data-lang="ja" onclick="setLanguage('ja')"><span>日本語</span><span>✓</span></button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <h1 id="heroTitle">AI 代肝與電腦操作輔助</h1>
+      <p class="subtitle" id="heroSub">支援桌面遊戲、模擬器與網頁遊戲。具備高速畫面辨識、自我學習記憶庫、雙向對話溝通與 F12 全域緊急停止機制，可在您的 Windows 本機獨立運行。</p>
+      <div class="actions">
+        <a class="btn btn-primary" href="./ai-grind-assistant-portable.zip" download id="downloadBtn">⬇ 下載本機可攜版 (.zip)</a>
+        <a class="btn btn-secondary" href="./ui/index.html" id="demoBtn">🖥️ 預覽控制台介面</a>
+      </div>
+    </section>
+
+    <section class="grid">
+      <div class="card">
+        <h3 id="f1Title">⚡ 高速辨識與操作</h3>
+        <p id="f1Desc">使用 mss + OpenCV 高速擷取畫面，搭配滑鼠鍵盤模擬與微幅隨機偏移，支援多螢幕與視窗操作。</p>
+      </div>
+      <div class="card">
+        <h3 id="f2Title">🧠 自我學習記憶庫</h3>
+        <p id="f2Desc">記住成功操作與您的點擊教學，下次遇到相似畫面時直接毫秒級本地觸發，無需每次等待 AI。</p>
+      </div>
+      <div class="card">
+        <h3 id="f3Title">💬 主動溝通與安全急停</h3>
+        <p id="f3Desc">卡關或遇到未知彈窗時主動向您提問；隨時可按 F12 緊急停止或 F11 暫停/繼續。</p>
+      </div>
+    </section>
+
+    <section class="card">
+      <h3 id="guideTitle">🚀 本機啟動步驟</h3>
+      <pre id="guideCode">1. 解壓縮 ai-grind-assistant-portable.zip
+2. 在 PowerShell 執行：powershell -ExecutionPolicy Bypass -File .\setup.ps1
+3. 編輯 config.json 填入 Gemini API Key（或設為 "ollama" 使用純本機離線 AI）
+4. 雙擊 run.bat，並於瀏覽器開啟 http://127.0.0.1:8765</pre>
+    </section>
+  </main>
+
+  <script>
+    const I18N = {
+      "zh-TW": {
+        docTitle: "AI 代肝輔助系統 — 下載與說明",
+        brandTitle: "🤖 AI 代肝輔助系統",
+        heroTitle: "AI 代肝與電腦操作輔助",
+        heroSub: "支援桌面遊戲、模擬器與網頁遊戲。具備高速畫面辨識、自我學習記憶庫、雙向對話溝通與 F12 全域緊急停止機制，可在您的 Windows 本機獨立運行。",
+        downloadBtn: "⬇ 下載本機可攜版 (.zip)",
+        demoBtn: "🖥️ 預覽控制台介面",
+        f1Title: "⚡ 高速辨識與操作",
+        f1Desc: "使用 mss + OpenCV 高速擷取畫面，搭配滑鼠鍵盤模擬與微幅隨機偏移，支援多螢幕與視窗操作。",
+        f2Title: "🧠 自我學習記憶庫",
+        f2Desc: "記住成功操作與您的點擊教學，下次遇到相似畫面時直接毫秒級本地觸發，無需每次等待 AI。",
+        f3Title: "💬 主動溝通與安全急停",
+        f3Desc: "卡關或遇到未知彈窗時主動向您提問；隨時可按 F12 緊急停止或 F11 暫停/繼續。",
+        guideTitle: "🚀 本機啟動步驟",
+        guideCode: '1. 解壓縮 ai-grind-assistant-portable.zip\n2. 在 PowerShell 執行：powershell -ExecutionPolicy Bypass -File .\\setup.ps1\n3. 編輯 config.json 填入 Gemini API Key（或設為 "ollama" 使用純本機離線 AI）\n4. 雙擊 run.bat，並於瀏覽器開啟 http://127.0.0.1:8765'
+      },
+      "zh-CN": {
+        docTitle: "AI 代肝辅助系统 — 下载与说明",
+        brandTitle: "🤖 AI 代肝辅助系统",
+        heroTitle: "AI 代肝与电脑操作辅助",
+        heroSub: "支持桌面游戏、模拟器与网页游戏。具备高速画面识别、自我学习记忆库、双向对话沟通与 F12 全局紧急停止机制，可在您的 Windows 本机独立运行。",
+        downloadBtn: "⬇ 下载本机便携版 (.zip)",
+        demoBtn: "🖥️ 预览控制台界面",
+        f1Title: "⚡ 高速识别与操作",
+        f1Desc: "使用 mss + OpenCV 高速截取画面，搭配鼠标键盘模拟与微幅随机偏移，支持多屏幕与窗口操作。",
+        f2Title: "🧠 自我学习记忆库",
+        f2Desc: "记住成功操作与您的点击教学，下次遇到相似画面时直接毫秒级本地触发，无需每次等待 AI。",
+        f3Title: "💬 主动沟通与安全急停",
+        f3Desc: "卡关或遇到未知弹窗时主动向您提问；随时可按 F12 紧急停止或 F11 暂停/继续。",
+        guideTitle: "🚀 本机启动步骤",
+        guideCode: '1. 解压缩 ai-grind-assistant-portable.zip\n2. 在 PowerShell 执行：powershell -ExecutionPolicy Bypass -File .\\setup.ps1\n3. 编辑 config.json 填入 Gemini API Key（或设为 "ollama" 使用纯本机离线 AI）\n4. 双击 run.bat，并在浏览器打开 http://127.0.0.1:8765'
+      },
+      "en": {
+        docTitle: "AI Grind Assistant — Download & Guide",
+        brandTitle: "🤖 AI Grind Assistant",
+        heroTitle: "Self-Learning AI Desktop & Game Assistant",
+        heroSub: "Supports desktop games, emulators, and web games. Features fast visual recognition, self-learning memory, two-way user chat, and a global F12 emergency stop.",
+        downloadBtn: "⬇ Download Portable Package (.zip)",
+        demoBtn: "🖥️ Preview Console UI",
+        f1Title: "⚡ Fast Vision & Control",
+        f1Desc: "High-speed screen capture with mss + OpenCV and natural mouse/keyboard automation.",
+        f2Title: "🧠 Self-Learning Memory",
+        f2Desc: "Remembers successful actions and your click demonstrations for instant local recall.",
+        f3Title: "💬 Two-Way Chat & Safety",
+        f3Desc: "Asks for help when stuck or facing unknown popups. Press F12 anytime for emergency stop.",
+        guideTitle: "🚀 Local Quick Start",
+        guideCode: '1. Unzip ai-grind-assistant-portable.zip\n2. Run in PowerShell: powershell -ExecutionPolicy Bypass -File .\\setup.ps1\n3. Add your Gemini API Key in config.json (or set "ollama" for 100% offline local AI)\n4. Run run.bat and open http://127.0.0.1:8765'
+      },
+      "ja": {
+        docTitle: "AI 周回・自動操作アシスタント — ダウンロード",
+        brandTitle: "🤖 AI 周回・自動操作アシスタント",
+        heroTitle: "自己学習型 AI デスクトップ＆ゲーム補助",
+        heroSub: "PCゲーム、エミュレータ、ブラウザゲームに対応。高速画面認識、自己学習メモリ、双方向チャット、F12 緊急停止を備え、ローカル環境で独立動作します。",
+        downloadBtn: "⬇ ポータブル版をダウンロード (.zip)",
+        demoBtn: "🖥️ コンソール画面をプレビュー",
+        f1Title: "⚡ 高速認識と操作",
+        f1Desc: "mss + OpenCV による高速キャプチャと自然なマウス・キーボード操作を実現します。",
+        f2Title: "🧠 自己学習メモリ",
+        f2Desc: "成功した操作やクリック学習を記憶し、次回からローカルで即座に実行します。",
+        f3Title: "💬 対話と緊急停止",
+        f3Desc: "行き詰まった際はユーザーに質問します。F12 でいつでも緊急停止、F11 で一時停止できます。",
+        guideTitle: "🚀 ローカル起動手順",
+        guideCode: '1. ai-grind-assistant-portable.zip を解凍\n2. PowerShell で実行：powershell -ExecutionPolicy Bypass -File .\\setup.ps1\n3. config.json に Gemini API Key を設定（または "ollama" で完全オフライン動作）\n4. run.bat を実行し、ブラウザで http://127.0.0.1:8765 を開く'
+      }
+    };
+
+    let currentLang = localStorage.getItem("ai_grind_lang") || "zh-TW";
+    if (!I18N[currentLang]) currentLang = "zh-TW";
+    const langMenu = document.getElementById("langMenu");
+
+    function applyLanguage() {
+      const d = I18N[currentLang];
+      document.documentElement.lang = currentLang;
+      document.title = d.docTitle;
+      for (const id of ["brandTitle","heroTitle","heroSub","downloadBtn","demoBtn","f1Title","f1Desc","f2Title","f2Desc","f3Title","f3Desc","guideTitle","guideCode"]) {
+        document.getElementById(id).textContent = d[id];
+      }
+      document.querySelectorAll(".lang-option").forEach((btn) => {
+        const active = btn.dataset.lang === currentLang;
+        btn.classList.toggle("active", active);
+        btn.lastElementChild.style.visibility = active ? "visible" : "hidden";
+      });
+    }
+
+    function toggleLangMenu(e) { e.stopPropagation(); langMenu.classList.toggle("open"); }
+    function setLanguage(lang) {
+      if (!I18N[lang]) return;
+      currentLang = lang;
+      localStorage.setItem("ai_grind_lang", lang);
+      langMenu.classList.remove("open");
+      applyLanguage();
+    }
+    document.addEventListener("click", (e) => {
+      if (!document.getElementById("langSwitcher").contains(e.target)) langMenu.classList.remove("open");
+    });
+    applyLanguage();
+  </script>
+</body>
+</html>

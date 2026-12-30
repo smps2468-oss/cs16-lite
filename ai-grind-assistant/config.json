@@ -1,0 +1,38 @@
+{
+  "ai_provider": "gemini",
+  "gemini": {
+    "api_key": "",
+    "model": "gemini-2.5-flash",
+    "base_url": "https://generativelanguage.googleapis.com/v1beta"
+  },
+  "openai_compatible": {
+    "api_key": "",
+    "model": "gpt-4o-mini",
+    "base_url": "https://api.openai.com/v1"
+  },
+  "ollama": {
+    "model": "qwen2.5vl:7b",
+    "base_url": "http://localhost:11434"
+  },
+  "vision": {
+    "monitor_index": 1,
+    "capture_fps": 5,
+    "resize_max_width": 1280,
+    "jpeg_quality": 75
+  },
+  "control": {
+    "emergency_stop_key": "f12",
+    "pause_toggle_key": "f11",
+    "action_delay_ms": 400,
+    "humanize_jitter_px": 3
+  },
+  "learning": {
+    "memory_similarity_threshold": 0.92,
+    "stuck_repeat_threshold": 3,
+    "auto_save_interval_sec": 30
+  },
+  "server": {
+    "host": "127.0.0.1",
+    "port": 8765
+  }
+}
